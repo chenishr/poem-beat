@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>古诗词挖空喊麦播放器 - 教室大屏版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-1: #070a18;
+      --bg-2: #151032;
+      --accent-cyan: #22d3ee;
+      --accent-purple: #a855f7;
+      --accent-pink: #f472b6;
+      --accent-gold: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(34, 211, 238, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 22%, rgba(168, 85, 247, 0.20), transparent 45%),
+        radial-gradient(circle at 50% 92%, rgba(244, 114, 182, 0.12), transparent 48%),
+        linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      color: #f8fafc;
+      font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    /* 侧边栏折叠动画 */
+    .sidebar {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s ease, opacity 0.22s ease;
+    }
+    .sidebar.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      opacity: 0;
+      transform: translateX(-100%);
+      border-right-width: 0 !important;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* 滚动条美化 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.30);
+      border-radius: 999px;
+    }
+
+    /* 教室大屏超大字号歌词行 */
+    .poem-line {
+      position: relative;
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      font-size: clamp(1.9rem, 3.8vw, 3.6rem);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: rgba(226, 232, 240, 0.28);
+      opacity: 0.42;
+      transform: scale(0.84);
+      padding: 6px 18px 14px;
+      border-radius: 20px;
+      transition:
+        transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.26s ease,
+        font-size 0.26s ease,
+        background 0.26s ease;
+    }
+    .poem-line.active {
+      font-size: clamp(2.8rem, 5.5vw, 5.2rem);
+      opacity: 1;
+      transform: scale(1.04);
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.04);
+      text-shadow: 0 0 28px rgba(34, 211, 238, 0.32);
+    }
+    .poem-line.passed {
+      opacity: 0.26;
+      transform: scale(0.78);
+    }
+
+    .char-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.12em;
+      height: 1.22em;
+      transition: transform 0.1s ease, color 0.1s ease, filter 0.1s ease;
+    }
+    .char-slot.punct {
+      width: 0.6em;
+      color: rgba(226, 232, 240, 0.60);
+    }
+    .char-slot.blank {
+      color: rgba(148, 163, 184, 0.50);
+    }
+    .poem-line.active .char-slot.blank {
+      color: rgba(34, 211, 238, 0.85);
+    }
+    .poem-line.active .char-slot.done {
+      color: #e0f2fe;
+      text-shadow: 0 0 14px rgba(34, 211, 238, 0.45);
+    }
+    .poem-line.active .char-slot.current {
+      background: linear-gradient(135deg, #67e8f9, #22d3ee, #c084fc, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      transform: scale(1.22) translateY(-3px);
+      filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.9));
+    }
+    .poem-line.active .char-slot.blank.current {
+      -webkit-text-fill-color: var(--accent-gold);
+      color: var(--accent-gold);
+      filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.95));
+      transform: scale(1.24) translateY(-3px);
+    }
+
+    /* 当前行下划线进度条 */
+    .line-progress-track {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 2px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .poem-line.active .line-progress-track {
+      opacity: 1;
+    }
+    .line-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22d3ee, #a855f7, #f472b6);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.9);
+      transition: width 0.08s linear;
+    }
+
+    /* 倒计时弹出层 */
+    .countdown-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.74), rgba(7, 10, 24, 0.88));
+      backdrop-filter: blur(8px);
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .countdown-overlay.visible {
+      opacity: 1;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      55% { transform: scale(1.16); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .countdown-num.pop {
+      animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 频谱律动条 */
+    .eq-bar {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #67e8f9, #a855f7);
+      opacity: 0.45;
+      transition: height 0.1s ease, opacity 0.1s ease;
+    }
+
+    /* BPM 滑块 */
+    .bpm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 96px;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22d3ee var(--bpm-pct, 40%), rgba(148, 163, 184, 0.32) var(--bpm-pct, 40%));
+      outline: none;
+      cursor: pointer;
+    }
+    .bpm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f0f9ff;
+      border: 2px solid #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.9);
+      cursor: pointer;
+    }
+    .bpm-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f0f9ff;
+      border: 2px solid #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.9);
+      cursor: pointer;
+    }
+
+    /* 底部弹出菜单 */
+    .bar-popover {
+      position: absolute;
+      bottom: calc(100% + 14px);
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 40;
+    }
+    .popover-anchor.open .bar-popover {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 弹窗 */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* 轻提示 */
+    .toast {
+      transform: translateX(-50%) translateY(-14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* 节拍灯 */
+    .beat-dot {
+      transition: transform 0.08s ease, background 0.08s ease, box-shadow 0.08s ease;
+    }
+    .beat-dot.on {
+      transform: scale(1.45);
+      background: #22d3ee;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.95);
+    }
+    .beat-dot.strong {
+      background: #fbbf24;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.95);
+    }
+
+    /* 背景脉冲光环 */
+    .pulse-ring {
+      position: absolute;
+      width: min(64vw, 660px);
+      height: min(64vw, 660px);
+      border-radius: 50%;
+      border: 1px solid rgba(34, 211, 238, 0.14);
+      pointer-events: none;
+      transition: transform 0.11s ease, border-color 0.11s ease, box-shadow 0.11s ease;
+    }
+    .pulse-ring.kick {
+      transform: scale(1.05);
+      border-color: rgba(34, 211, 238, 0.45);
+      box-shadow: 0 0 64px rgba(34, 211, 238, 0.18);
+    }
+
+    @media (max-width: 900px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 45;
+      }
+      .bpm-slider {
+        width: 72px;
+      }
+    }
+  </style>
+</head>
+<body class="h-full w-full overflow-hidden">
+  <div class="flex h-full w-full relative">
+    <!-- 左侧可折叠侧边栏：对齐 xuegushi/gushi_k12 分类结构 -->
+    <aside id="sidebar" class="sidebar w-80 min-w-[270px] h-full bg-slate-950/85 backdrop-blur-xl border-r border-cyan-500/20 flex flex-col z-30">
+      <div class="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-violet-500 flex items-center justify-center font-extrabold text-lg text-slate-950 shadow-lg shadow-cyan-500/30 shrink-0">
+            诗
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold tracking-wide truncate">古诗词挖空喊麦</h1>
+            <p class="text-[11px] text-slate-400 truncate">教室大屏版 · K12 同步分类</p>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="w-8 h-8 rounded-lg border border-white/10 bg-white/5 hover:bg-white/15 flex items-center justify-center text-slate-200 transition" title="收起侧边栏">
+          ‹
+        </button>
+      </div>
+
+      <!-- 学段 / 诗单筛选标签 -->
+      <div class="px-3 pt-3 pb-2 border-b border-white/10">
+        <div id="categoryTabs" class="flex flex-wrap gap-1.5">
+          <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="全部">全部</button>
+          <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="小学">小学</button>
+          <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="初中">初中</button>
+          <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="高中">高中</button>
+          <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="课外诗单">课外诗单</button>
+        </div>
+      </div>
+
+      <!-- 诗词清单 -->
+      <div id="playlist" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2"></div>
+
+      <!-- 侧边栏底部操作按钮 -->
+      <div class="p-3 border-t border-white/10 space-y-2 bg-slate-950/60">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="importJsonBtn" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 text-xs font-semibold text-slate-200 transition truncate" title="导入 JSON 词库">
+            导入 JSON 词库
+          </button>
+          <button id="exportJsonBtn" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-violet-500/20 border border-white/10 hover:border-violet-400/40 text-xs font-semibold text-slate-200 transition truncate" title="导出当前 JSON">
+            导出当前 JSON
+          </button>
+        </div>
+        <button id="addPoemSidebarBtn" class="w-full py-2 rounded-xl bg-gradient-to-r from-cyan-400/90 to-violet-500/90 hover:opacity-95 text-slate-950 text-xs font-extrabold tracking-wide transition shadow-lg shadow-cyan-500/20">
+          + 新增诗词
+        </button>
+        <input id="jsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+          <span id="playlistCount">共 9 首诗词</span>
+          <span class="text-cyan-400/90">自动连播已开启</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主舞台 -->
+    <main class="flex-1 h-full flex flex-col min-w-0 relative">
+      <!-- 顶部标题栏 -->
+      <header class="px-4 sm:px-8 pt-5 pb-2 flex items-center justify-between gap-3 z-10">
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="toggleSidebarBtn" class="w-10 h-10 rounded-xl border border-white/15 bg-white/5 hover:bg-cyan-500/20 flex items-center justify-center text-lg transition" title="展开/收起歌单">
+            ☰
+          </button>
+        </div>
+
+        <div class="text-center flex-1 min-w-0">
+          <h2 id="poemTitle" class="text-3xl sm:text-5xl font-black tracking-widest bg-gradient-to-r from-cyan-200 via-sky-100 to-violet-200 bg-clip-text text-transparent truncate">
+            《峨眉山月歌》
+          </h2>
+          <p id="poemMeta" class="mt-1.5 text-sm sm:text-lg text-slate-300/85 tracking-widest font-medium">
+            〔唐〕李白
+          </p>
+        </div>
+
+        <div id="roundBadge" class="hidden sm:inline-flex items-center px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-gradient-to-r from-cyan-500/20 to-violet-500/25 border border-cyan-400/45 text-cyan-100 shadow-lg shadow-cyan-500/10 whitespace-nowrap shrink-0">
+          第 1 轮 · 全文显示
+        </div>
+      </header>
+
+      <!-- 中央超大字号歌词舞台 -->
+      <section class="flex-1 flex flex-col items-center justify-center px-4 sm:px-8 relative overflow-hidden">
+        <div id="pulseRing" class="pulse-ring"></div>
+
+        <div id="linesContainer" class="w-full max-w-6xl flex flex-col items-center justify-center gap-2 sm:gap-5 z-10"></div>
+
+        <!-- 4拍节拍灯与频谱律动条 -->
+        <div class="mt-6 flex flex-col items-center gap-3 z-10">
+          <div class="flex items-center gap-4">
+            <span id="beatDot0" class="beat-dot w-3.5 h-3.5 rounded-full bg-white/20 border border-white/25"></span>
+            <span id="beatDot1" class="beat-dot w-3.5 h-3.5 rounded-full bg-white/20 border border-white/25"></span>
+            <span id="beatDot2" class="beat-dot w-3.5 h-3.5 rounded-full bg-white/20 border border-white/25"></span>
+            <span id="beatDot3" class="beat-dot w-3.5 h-3.5 rounded-full bg-white/20 border border-white/25"></span>
+          </div>
+          <div id="eqBars" class="flex items-end justify-center gap-1.5 h-8">
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+            <span class="eq-bar"></span><span class="eq-bar"></span>
+          </div>
+          <div id="statusLabel" class="text-xs sm:text-sm text-slate-300/80 tracking-wide">
+            准备就绪 · 按 Space 开始喊麦
+          </div>
+        </div>
+
+        <!-- 大号倒计时覆盖层 -->
+        <div id="countdownOverlay" class="countdown-overlay">
+          <div id="countdownSub" class="text-lg sm:text-2xl font-bold text-cyan-300 tracking-widest mb-4">
+            第 1 轮 · 全文显示
+          </div>
+          <div id="countdownNum" class="countdown-num text-8xl sm:text-[10rem] font-black bg-gradient-to-br from-cyan-300 via-violet-300 to-pink-300 bg-clip-text text-transparent drop-shadow-[0_0_36px_rgba(34,211,238,0.75)]">
+            3
+          </div>
+        </div>
+      </section>
+
+      <!-- 底部居中悬浮毛玻璃胶囊控制栏 (Pill Bar) -->
+      <div class="px-3 sm:px-6 pb-5 pt-1 flex justify-center items-center z-20">
+        <footer class="px-3 sm:px-5 py-2.5 bg-slate-900/80 backdrop-blur-xl border border-cyan-400/25 rounded-3xl sm:rounded-full shadow-2xl shadow-black/60 flex flex-wrap sm:flex-nowrap items-center justify-center gap-2 sm:gap-3.5 max-w-full">
+          <!-- 上一首 / 重置本轮 / 主播放暂停 / 下一首 -->
+          <div class="flex items-center gap-1">
+            <button id="prevBtn" class="w-9 h-9 rounded-full hover:bg-cyan-400/15 text-slate-200 hover:text-cyan-200 flex items-center justify-center transition" title="上一首 (←)">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button id="resetRoundBtn" class="w-9 h-9 rounded-full hover:bg-cyan-400/15 text-slate-200 hover:text-cyan-200 flex items-center justify-center transition" title="重置本轮">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+            </button>
+            <button id="playPauseBtn" class="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-300 to-cyan-500 text-slate-950 flex items-center justify-center shadow-[0_0_24px_rgba(34,211,238,0.65)] hover:scale-105 active:scale-95 transition mx-0.5" title="播放 / 暂停 (Space)">
+              <svg id="playPauseIcon" class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button id="nextBtn" class="w-9 h-9 rounded-full hover:bg-cyan-400/15 text-slate-200 hover:text-cyan-200 flex items-center justify-center transition" title="下一首 (→)">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+          </div>
+
+          <div class="hidden sm:block w-px h-5 bg-slate-500/35"></div>
+
+          <!-- 1 2 3 4 5 轮次胶囊按钮 -->
+          <div class="flex items-center gap-0.5 bg-slate-950/60 rounded-full p-0.5 border border-white/10" aria-label="轮次选择">
+            <button class="round-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition" data-round="1" title="第 1 轮 · 全文显示">1</button>
+            <button class="round-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition" data-round="2" title="第 2 轮 · 保留前 4 字">2</button>
+            <button class="round-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition" data-round="3" title="第 3 轮 · 保留前 2 字">3</button>
+            <button class="round-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition" data-round="4" title="第 4 轮 · 保留首字">4</button>
+            <button class="round-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition" data-round="5" title="第 5 轮 · 全空盲背">5</button>
+          </div>
+
+          <div class="hidden sm:block w-px h-5 bg-slate-500/35"></div>
+
+          <!-- BPM 滑块 (60-180) -->
+          <div class="flex items-center gap-2" title="调节速度 (60-180 BPM)">
+            <svg class="w-4 h-4 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+            <input id="bpmSlider" class="bpm-slider" type="range" min="60" max="180" value="108" />
+            <span id="bpmValue" class="text-xs font-bold text-cyan-100 min-w-[54px] tabular-nums">108 BPM</span>
+          </div>
+
+          <div class="hidden sm:block w-px h-5 bg-slate-500/35"></div>
+
+          <!-- 鼓点风格 / 音量 / 全屏 -->
+          <div class="flex items-center gap-1">
+            <!-- 鼓点风格弹出面板 -->
+            <div class="popover-anchor relative" id="stylePopoverAnchor">
+              <button id="stylePopoverBtn" class="w-9 h-9 rounded-full hover:bg-cyan-400/15 text-slate-200 hover:text-cyan-200 flex items-center justify-center transition" title="切换鼓点风格">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+              </button>
+              <div class="bar-popover bg-slate-900/95 backdrop-blur-xl border border-cyan-400/30 rounded-2xl p-2 shadow-2xl min-w-[152px]">
+                <button class="style-option w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition" data-style="boombap">
+                  <span>Boom Bap 经典</span><span class="dot">●</span>
+                </button>
+                <button class="style-option w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition" data-style="trap">
+                  <span>Trap 动感</span><span class="dot"></span>
+                </button>
+                <button class="style-option w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition" data-style="minimal">
+                  <span>纯鼓点</span><span class="dot"></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 音量弹出控制面板 -->
+            <div class="popover-anchor relative" id="volPopoverAnchor">
+              <button id="volPopoverBtn" class="w-9 h-9 rounded-full bg-cyan-500/15 text-cyan-300 hover:bg-cyan-400/25 flex items-center justify-center transition" title="音量控制">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+              </button>
+              <div class="bar-popover bg-slate-900/95 backdrop-blur-xl border border-cyan-400/30 rounded-2xl px-3 py-2.5 shadow-2xl min-w-[160px] flex items-center gap-2">
+                <button id="soundToggleBtn" class="text-sm w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center shrink-0" title="静音/取消静音">🔊</button>
+                <input id="volumeSlider" type="range" min="0" max="100" value="85" class="w-full accent-cyan-400 cursor-pointer" />
+              </div>
+            </div>
+
+            <!-- 全屏切换 -->
+            <button id="fullscreenBtn" class="w-9 h-9 rounded-full hover:bg-cyan-400/15 text-slate-200 hover:text-cyan-200 flex items-center justify-center transition" title="全屏模式">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+            </button>
+          </div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <!-- 新增诗词弹窗 -->
+  <div id="customModal" class="modal-backdrop fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="w-full max-w-lg bg-slate-900 border border-cyan-400/35 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">新增诗词</h3>
+        <button id="closeModalBtn" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        <div>
+          <label for="inputTitle" class="block text-xs text-slate-400 mb-1">诗词标题</label>
+          <input id="inputTitle" type="text" placeholder="如：枫桥夜泊" class="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-cyan-400" />
+        </div>
+        <div>
+          <label for="inputCategory" class="block text-xs text-slate-400 mb-1">学段 / 诗单分类</label>
+          <select id="inputCategory" class="w-full rounded-xl bg-slate-800 border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-cyan-400">
+            <option value="小学">小学</option>
+            <option value="初中">初中</option>
+            <option value="高中">高中</option>
+            <option value="课外诗单">课外诗单</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <div>
+          <label for="inputDynasty" class="block text-xs text-slate-400 mb-1">朝代</label>
+          <input id="inputDynasty" type="text" value="唐" class="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-cyan-400" />
+        </div>
+        <div>
+          <label for="inputAuthor" class="block text-xs text-slate-400 mb-1">作者</label>
+          <input id="inputAuthor" type="text" placeholder="如：张继" class="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <div class="mb-2">
+        <label for="inputBody" class="block text-xs text-slate-400 mb-1">正文（每行一句，保留标点）</label>
+        <textarea id="inputBody" rows="5" placeholder="月落乌啼霜满天，&#10;江枫渔火对愁眠。&#10;姑苏城外寒山寺，&#10;夜半钟声到客船。" class="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-cyan-400 resize-y leading-relaxed"></textarea>
+      </div>
+
+      <div id="modalError" class="text-xs text-rose-400 min-h-[18px] mb-3"></div>
+
+      <div class="flex justify-end gap-2">
+        <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-slate-200 transition">取消</button>
+        <button id="savePoemBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-violet-500 text-slate-950 text-sm font-bold hover:opacity-95 transition">加入歌单并播放</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast fixed top-5 left-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 border border-cyan-400/45 text-cyan-100 text-xs sm:text-sm font-semibold shadow-xl"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // 1. 内置精选 K12 同步诗词（对齐 xuegushi/gushi_k12 分类结构）
+      const POEMS = [
+        {
+          id: 'emei',
+          title: '峨眉山月歌',
+          dynasty: '唐',
+          author: '李白',
+          category: '初中',
+          tag: '七年级上',
+          lines: [
+            '峨眉山月半轮秋，',
+            '影入平羌江水流。',
+            '夜发清溪向三峡，',
+            '思君不见下渝州。'
+          ]
+        },
+        {
+          id: 'jiangnan',
+          title: '江南逢李龟年',
+          dynasty: '唐',
+          author: '杜甫',
+          category: '初中',
+          tag: '七年级上',
+          lines: [
+            '岐王宅里寻常见，',
+            '崔九堂前几度闻。',
+            '正是江南好风景，',
+            '落花时节又逢君。'
+          ]
+        },
+        {
+          id: 'lushan',
+          title: '望庐山瀑布',
+          dynasty: '唐',
+          author: '李白',
+          category: '小学',
+          tag: '二年级上',
+          lines: [
+            '日照香炉生紫烟，',
+            '遥看瀑布挂前川。',
+            '飞流直下三千尺，',
+            '疑是银河落九天。'
+          ]
+        },
+        {
+          id: 'baidicheng',
+          title: '早发白帝城',
+          dynasty: '唐',
+          author: '李白',
+          category: '小学',
+          tag: '三年级上',
+          lines: [
+            '朝辞白帝彩云间，',
+            '千里江陵一日还。',
+            '两岸猿声啼不住，',
+            '轻舟已过万重山。'
+          ]
+        },
+        {
+          id: 'guanquelou',
+          title: '登鹳雀楼',
+          dynasty: '唐',
+          author: '王之涣',
+          category: '小学',
+          tag: '二年级上',
+          lines: [
+            '白日依山尽，',
+            '黄河入海流。',
+            '欲穷千里目，',
+            '更上一层楼。'
+          ]
+        },
+        {
+          id: 'jingyesi',
+          title: '静夜思',
+          dynasty: '唐',
+          author: '李白',
+          category: '小学',
+          tag: '一年级下',
+          lines: [
+            '床前明月光，',
+            '疑是地上霜。',
+            '举头望明月，',
+            '低头思故乡。'
+          ]
+        },
+        {
+          id: 'chunxiao',
+          title: '春晓',
+          dynasty: '唐',
+          author: '孟浩然',
+          category: '小学',
+          tag: '一年级下',
+          lines: [
+            '春眠不觉晓，',
+            '处处闻啼鸟。',
+            '夜来风雨声，',
+            '花落知多少。'
+          ]
+        },
+        {
+          id: 'shuidiaogetou',
+          title: '水调歌头·明月几时有',
+          dynasty: '宋',
+          author: '苏轼',
+          category: '高中',
+          tag: '选修必背',
+          lines: [
+            '明月几时有？',
+            '把酒问青天。',
+            '但愿人长久，',
+            '千里共婵娟。'
+          ]
+        },
+        {
+          id: 'qinyuanchun',
+          title: '沁园春·雪',
+          dynasty: '近现代',
+          author: '毛泽东',
+          category: '课外诗单',
+          tag: '经典选篇',
+          lines: [
+            '北国风光，千里冰封，',
+            '万里雪飘。',
+            '数风流人物，',
+            '还看今朝。'
+          ]
+        }
+      ];
+
+      const ROUND_LABELS = {
+        1: '第 1 轮 · 全文显示',
+        2: '第 2 轮 · 保留前 4 字',
+        3: '第 3 轮 · 保留前 2 字',
+        4: '第 4 轮 · 保留首字',
+        5: '第 5 轮 · 全空盲背'
+      };
+
+      const PUNCT_REGEX = /[，。？！；：、,.?!;:]/;
+      const BASS_BAR_ROOTS = [55.0, 49.0, 41.2, 36.71]; // A1 / G1 / E1 / D1
+      const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+      const PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
+      // 2. Web Audio API 实时合成引擎
+      class BeatAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.compressor = null;
+          this.noiseBuffer = null;
+          this.enabled = true;
+          this.volume = 0.85;
+          this.style = 'boombap'; // 'boombap' | 'trap' | 'minimal'
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            this.ctx = new AudioCtx();
+
+            this.compressor = this.ctx.createDynamicsCompressor();
+            this.compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
+            this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+            this.compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
+            this.compressor.attack.setValueAtTime(0.004, this.ctx.currentTime);
+            this.compressor.release.setValueAtTime(0.14, this.ctx.currentTime);
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.setValueAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime);
+
+            this.compressor.connect(this.masterGain);
+            this.masterGain.connect(this.ctx.destination);
+            this.createNoiseBuffer();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return true;
+        }
+
+        createNoiseBuffer() {
+          const length = this.ctx.sampleRate * 1.2;
+          const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          this.noiseBuffer = buffer;
+        }
+
+        setEnabled(flag) {
+          this.enabled = Boolean(flag);
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.02);
+          }
+        }
+
+        setVolume(val) {
+          this.volume = Math.max(0, Math.min(1, val));
+          if (this.masterGain && this.ctx && this.enabled) {
+            this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.02);
+          }
+        }
+
+        setStyle(styleName) {
+          this.style = styleName;
+        }
+
+        playKick(gainScale = 1) {
+          if (!this.enabled || !this.ensureContext()) return;
+          const t = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(this.style === 'trap' ? 168 : 152, t);
+          osc.frequency.exponentialRampToValueAtTime(this.style === 'trap' ? 35 : 42, t + 0.14);
+          gain.gain.setValueAtTime(0.95 * gainScale, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + (this.style === 'trap' ? 0.34 : 0.24));
+          osc.connect(gain);
+          gain.connect(this.compressor);
+          osc.start(t);
+          osc.stop(t + 0.38);
+
+          // Click 瞬态
+          const clickOsc = this.ctx.createOscillator();
+          const clickGain = this.ctx.createGain();
+          clickOsc.type = 'triangle';
+          clickOsc.frequency.setValueAtTime(1250, t);
+          clickOsc.frequency.exponentialRampToValueAtTime(240, t + 0.018);
+          clickGain.gain.setValueAtTime(0.30 * gainScale, t);
+          clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+          clickOsc.connect(clickGain);
+          clickGain.connect(this.compressor);
+          clickOsc.start(t);
+          clickOsc.stop(t + 0.03);
+        }
+
+        playSnare(withClap = true) {
+          if (!this.enabled || !this.ensureContext()) return;
+          const t = this.ctx.currentTime;
+
+          if (this.noiseBuffer) {
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1900, t);
+            filter.Q.setValueAtTime(0.9, t);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.45, t);
+            nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.compressor);
+            noise.start(t);
+            noise.stop(t + 0.18);
+
+            if (withClap) {
+              [0.01, 0.022].forEach((offset, idx) => {
+                const clap = this.ctx.createBufferSource();
+                clap.buffer = this.noiseBuffer;
+                const cFilter = this.ctx.createBiquadFilter();
+                cFilter.type = 'bandpass';
+                cFilter.frequency.setValueAtTime(1350 + idx * 350, t + offset);
+                cFilter.Q.setValueAtTime(1.5, t + offset);
+                const cGain = this.ctx.createGain();
+                cGain.gain.setValueAtTime(0.24, t + offset);
+                cGain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.085);
+                clap.connect(cFilter);
+                cFilter.connect(cGain);
+                cGain.connect(this.compressor);
+                clap.start(t + offset);
+                clap.stop(t + offset + 0.11);
+              });
+            }
+          }
+
+          const osc = this.ctx.createOscillator();
+          const oGain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(185, t);
+          osc.frequency.exponentialRampToValueAtTime(98, t + 0.09);
+          oGain.gain.setValueAtTime(0.36, t);
+          oGain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+          osc.connect(oGain);
+          oGain.connect(this.compressor);
+          osc.start(t);
+          osc.stop(t + 0.12);
+        }
+
+        playHiHat(velocity = 0.7, isOpen = false) {
+          if (!this.enabled || !this.ensureContext() || !this.noiseBuffer) return;
+          const t = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(isOpen ? 5800 : 7200, t);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.18 * velocity, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + (isOpen ? 0.15 : 0.045));
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.compressor);
+          noise.start(t);
+          noise.stop(t + (isOpen ? 0.18 : 0.06));
+        }
+
+        playSubBass(freq, duration = 0.24) {
+          if (!this.enabled || !this.ensureContext()) return;
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = this.style === 'trap' ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          if (this.style === 'trap') {
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.94, t + duration);
+          }
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(220, t);
+
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.32, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.compressor);
+          osc.start(t);
+          osc.stop(t + duration + 0.04);
+        }
+
+        playCountdownBeep(step = 3) {
+          if (!this.enabled || !this.ensureContext()) return;
+          const t = this.ctx.currentTime;
+          const freqs = { 3: 523.25, 2: 659.25, 1: 783.99 };
+          const freq = freqs[step] || 659.25;
+
+          [0, 0.09].forEach((delay, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t + delay);
+            gain.gain.setValueAtTime(idx === 0 ? 0.32 : 0.10, t + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.15);
+            osc.connect(gain);
+            gain.connect(this.compressor);
+            osc.start(t + delay);
+            osc.stop(t + delay + 0.18);
+          });
+        }
+
+        playRiser(duration = 0.38) {
+          if (!this.enabled || !this.ensureContext() || !this.noiseBuffer) return;
+          const t = this.ctx.currentTime;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.noiseBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(320, t);
+          filter.frequency.exponentialRampToValueAtTime(4200, t + duration);
+          filter.Q.setValueAtTime(2.0, t);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.02, t);
+          gain.gain.exponentialRampToValueAtTime(0.30, t + duration * 0.9);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.compressor);
+          noise.start(t);
+          noise.stop(t + duration + 0.04);
+        }
+
+        playImpact() {
+          if (!this.enabled || !this.ensureContext()) return;
+          const t = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const oGain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(125, t);
+          osc.frequency.exponentialRampToValueAtTime(32, t + 0.50);
+          oGain.gain.setValueAtTime(0.88, t);
+          oGain.gain.exponentialRampToValueAtTime(0.001, t + 0.56);
+          osc.connect(oGain);
+          oGain.connect(this.compressor);
+          osc.start(t);
+          osc.stop(t + 0.60);
+
+          if (this.noiseBuffer) {
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(3600, t);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.34, t);
+            nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.68);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.compressor);
+            noise.start(t);
+            noise.stop(t + 0.72);
+          }
+        }
+      }
+
+      const audioEngine = new BeatAudioEngine();
+
+      // 3. 状态与 DOM 引用
+      const state = {
+        category: '全部',
+        poemId: POEMS[0].id,
+        round: 1,
+        bpm: 108,
+        isPlaying: false,
+        phase: 'idle', // 'idle' | 'countdown' | 'playing'
+        lineIndex: 0,
+        charIndex: -1,
+        beatStep: 0,
+        countdownVal: 3,
+        timerId: null
+      };
+
+      const els = {
+        sidebar: document.getElementById('sidebar'),
+        categoryTabs: Array.from(document.querySelectorAll('.cat-tab')),
+        playlist: document.getElementById('playlist'),
+        playlistCount: document.getElementById('playlistCount'),
+        importJsonBtn: document.getElementById('importJsonBtn'),
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        addPoemSidebarBtn: document.getElementById('addPoemSidebarBtn'),
+        jsonFileInput: document.getElementById('jsonFileInput'),
+        toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
+        closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+        poemTitle: document.getElementById('poemTitle'),
+        poemMeta: document.getElementById('poemMeta'),
+        roundBadge: document.getElementById('roundBadge'),
+        linesContainer: document.getElementById('linesContainer'),
+        pulseRing: document.getElementById('pulseRing'),
+        statusLabel: document.getElementById('statusLabel'),
+        countdownOverlay: document.getElementById('countdownOverlay'),
+        countdownSub: document.getElementById('countdownSub'),
+        countdownNum: document.getElementById('countdownNum'),
+        prevBtn: document.getElementById('prevBtn'),
+        resetRoundBtn: document.getElementById('resetRoundBtn'),
+        playPauseBtn: document.getElementById('playPauseBtn'),
+        playPauseIcon: document.getElementById('playPauseIcon'),
+        nextBtn: document.getElementById('nextBtn'),
+        roundBtns: Array.from(document.querySelectorAll('.round-btn')),
+        bpmSlider: document.getElementById('bpmSlider'),
+        bpmValue: document.getElementById('bpmValue'),
+        stylePopoverAnchor: document.getElementById('stylePopoverAnchor'),
+        stylePopoverBtn: document.getElementById('stylePopoverBtn'),
+        styleOptions: Array.from(document.querySelectorAll('.style-option')),
+        volPopoverAnchor: document.getElementById('volPopoverAnchor'),
+        volPopoverBtn: document.getElementById('volPopoverBtn'),
+        volumeSlider: document.getElementById('volumeSlider'),
+        soundToggleBtn: document.getElementById('soundToggleBtn'),
+        fullscreenBtn: document.getElementById('fullscreenBtn'),
+        beatDots: [0, 1, 2, 3].map(i => document.getElementById(`beatDot${i}`)),
+        eqBars: Array.from(document.querySelectorAll('#eqBars .eq-bar')),
+        customModal: document.getElementById('customModal'),
+        closeModalBtn: document.getElementById('closeModalBtn'),
+        cancelModalBtn: document.getElementById('cancelModalBtn'),
+        savePoemBtn: document.getElementById('savePoemBtn'),
+        inputTitle: document.getElementById('inputTitle'),
+        inputCategory: document.getElementById('inputCategory'),
+        inputDynasty: document.getElementById('inputDynasty'),
+        inputAuthor: document.getElementById('inputAuthor'),
+        inputBody: document.getElementById('inputBody'),
+        modalError: document.getElementById('modalError'),
+        toast: document.getElementById('toast')
+      };
+
+      // 4. 辅助函数与挖空规则
+      function getFilteredPoems() {
+        if (state.category === '全部') return POEMS;
+        return POEMS.filter(p => (p.category || '课外诗单') === state.category);
+      }
+
+      function getCurrentPoem() {
+        return POEMS.find(p => p.id === state.poemId) || POEMS[0];
+      }
+
+      function countHanzi(line) {
+        let c = 0;
+        for (const ch of line) {
+          if (!PUNCT_REGEX.test(ch) && ch.trim() !== '') c++;
+        }
+        return c;
+      }
+
+      // 严格对齐要求的 5 轮渐进式挖空规则
+      function getKeepCount(hanziLen, round) {
+        if (round === 1) return hanziLen;
+        if (round === 2) return hanziLen <= 4 ? Math.min(2, hanziLen) : 4;
+        if (round === 3) return Math.min(2, hanziLen);
+        if (round === 4) return Math.min(1, hanziLen);
+        return 0;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
+      }
+
+      // 5. 渲染函数
+      function renderCategoryTabs() {
+        els.categoryTabs.forEach(tab => {
+          const active = tab.dataset.cat === state.category;
+          tab.classList.toggle('bg-cyan-400', active);
+          tab.classList.toggle('text-slate-950', active);
+          tab.classList.toggle('shadow-[0_0_12px_rgba(34,211,238,0.45)]', active);
+          tab.classList.toggle('bg-white/10', !active);
+          tab.classList.toggle('text-slate-300', !active);
+          tab.classList.toggle('hover:bg-white/20', !active);
+        });
+      }
+
+      function renderPlaylist() {
+        renderCategoryTabs();
+        const list = getFilteredPoems();
+        els.playlist.innerHTML = '';
+
+        if (list.length === 0) {
+          els.playlist.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">该分类下暂无诗词</div>';
+        } else {
+          list.forEach(poem => {
+            const isActive = poem.id === state.poemId;
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className =
+              'w-full text-left px-3.5 py-3 rounded-xl border transition flex items-center justify-between gap-2 ' +
+              (isActive
+                ? 'bg-gradient-to-r from-cyan-500/20 to-violet-500/25 border-cyan-400/55 text-white shadow-lg shadow-cyan-500/10'
+                : 'bg-white/[0.03] border-white/5 hover:bg-violet-500/15 hover:border-violet-400/30 text-slate-200');
+            item.innerHTML = `
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">《${poem.title}》</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 truncate">〔${poem.dynasty}〕${poem.author} · ${poem.category || '课外诗单'}</div>
+              </div>
+              <span class="text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
+                isActive ? 'bg-cyan-400/25 text-cyan-100' : 'bg-white/10 text-slate-300'
+              }">${poem.lines.length} 句</span>
+            `;
+            item.addEventListener('click', () => selectPoemById(poem.id, true));
+            els.playlist.appendChild(item);
+          });
+        }
+        els.playlistCount.textContent = `当前 ${list.length} / 总 ${POEMS.length} 首`;
+      }
+
+      function renderRoundButtons() {
+        els.roundBtns.forEach(btn => {
+          const active = Number(btn.dataset.round) === state.round;
+          btn.classList.toggle('bg-gradient-to-br', active);
+          btn.classList.toggle('from-cyan-300', active);
+          btn.classList.toggle('to-sky-400', active);
+          btn.classList.toggle('text-slate-950', active);
+          btn.classList.toggle('shadow-[0_0_12px_rgba(34,211,238,0.55)]', active);
+          btn.classList.toggle('text-slate-400', !active);
+          btn.classList.toggle('hover:text-cyan-100', !active);
+        });
+      }
+
+      function renderStage() {
+        const poem = getCurrentPoem();
+        els.poemTitle.textContent = `《${poem.title}》`;
+        els.poemMeta.textContent = `〔${poem.dynasty}〕${poem.author}`;
+        els.roundBadge.textContent = ROUND_LABELS[state.round];
+        renderRoundButtons();
+
+        els.linesContainer.innerHTML = '';
+        poem.lines.forEach((line, lIdx) => {
+          const lineEl = document.createElement('div');
+          lineEl.className = 'poem-line';
+          lineEl.dataset.line = String(lIdx);
+
+          const keepCount = getKeepCount(countHanzi(line), state.round);
+          let seen = 0;
+
+          for (let cIdx = 0; cIdx < line.length; cIdx++) {
+            const ch = line[cIdx];
+            const span = document.createElement('span');
+            span.className = 'char-slot';
+            if (PUNCT_REGEX.test(ch)) {
+              span.classList.add('punct');
+              span.textContent = ch;
+            } else if (ch.trim() === '') {
+              span.textContent = '\u00A0';
+            } else {
+              seen++;
+              if (seen <= keepCount) {
+                span.textContent = ch;
+              } else {
+                span.classList.add('blank');
+                span.textContent = '_';
+              }
+            }
+            lineEl.appendChild(span);
+          }
+
+          const track = document.createElement('div');
+          track.className = 'line-progress-track';
+          const fill = document.createElement('div');
+          fill.className = 'line-progress-fill';
+          track.appendChild(fill);
+          lineEl.appendChild(track);
+
+          els.linesContainer.appendChild(lineEl);
+        });
+
+        updateHighlightUI();
+      }
+
+      function updateHighlightUI() {
+        const lineEls = els.linesContainer.querySelectorAll('.poem-line');
+        lineEls.forEach((lineEl, lIdx) => {
+          const isPassed = state.phase === 'playing' && lIdx < state.lineIndex;
+          const isActive = state.phase === 'playing' && lIdx === state.lineIndex;
+          lineEl.classList.toggle('passed', isPassed);
+          lineEl.classList.toggle('active', isActive);
+
+          const slots = lineEl.querySelectorAll('.char-slot');
+          const fill = lineEl.querySelector('.line-progress-fill');
+
+          if (isActive && state.charIndex >= 0) {
+            slots.forEach((slot, cIdx) => {
+              slot.classList.toggle('current', cIdx === state.charIndex);
+              slot.classList.toggle('done', cIdx < state.charIndex);
+            });
+            if (fill) {
+              const pct = Math.min(100, ((state.charIndex + 1) / Math.max(1, slots.length)) * 100);
+              fill.style.width = `${pct}%`;
+            }
+          } else {
+            slots.forEach(slot => slot.classList.remove('current', 'done'));
+            if (fill) fill.style.width = isPassed ? '100%' : '0%';
+          }
+        });
+      }
+
+      function updateBeatDots(quarterBeat) {
+        els.beatDots.forEach((dot, idx) => {
+          const active = idx === quarterBeat;
+          dot.classList.toggle('on', active);
+          dot.classList.toggle('strong', active && idx === 0);
+        });
+      }
+
+      function triggerKickPulse() {
+        els.pulseRing.classList.add('kick');
+        setTimeout(() => els.pulseRing.classList.remove('kick'), 110);
+        els.eqBars.forEach((bar, i) => {
+          const centerDist = Math.abs(i - (els.eqBars.length - 1) / 2);
+          const maxH = Math.max(12, 32 - centerDist * 2.5);
+          bar.style.height = `${Math.floor(maxH * (0.62 + Math.random() * 0.38))}px`;
+          bar.style.opacity = '1';
+        });
+        setTimeout(() => {
+          els.eqBars.forEach(bar => {
+            bar.style.height = '6px';
+            bar.style.opacity = '0.45';
+          });
+        }, 115);
+      }
+
+      // 6. 播放循环与音效同步
+      function clearLoopTimer() {
+        if (state.timerId !== null) {
+          clearTimeout(state.timerId);
+          state.timerId = null;
+        }
+      }
+
+      function getEighthMs() {
+        return (60 / state.bpm / 2) * 1000;
+      }
+
+      function playDrumStep(stepInBar) {
+        const style = audioEngine.style;
+        const barIndex = Math.floor(state.beatStep / 8) % BASS_BAR_ROOTS.length;
+        const rootFreq = BASS_BAR_ROOTS[barIndex];
+        const halfEighthMs = getEighthMs() / 2;
+
+        if (style === 'boombap') {
+          if (stepInBar === 0 || stepInBar === 3 || stepInBar === 5) {
+            audioEngine.playKick(stepInBar === 0 ? 1.0 : 0.82);
+            triggerKickPulse();
+            audioEngine.playSubBass(rootFreq, (getEighthMs() * 1.4) / 1000);
+          }
+          if (stepInBar === 2 || stepInBar === 6) {
+            audioEngine.playSnare(true);
+          }
+          audioEngine.playHiHat(stepInBar % 2 === 0 ? 0.9 : 0.55, stepInBar === 7);
+        } else if (style === 'trap') {
+          if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
+            audioEngine.playKick(1.0);
+            triggerKickPulse();
+            audioEngine.playSubBass(rootFreq * (stepInBar === 6 ? 1.19 : 1), (getEighthMs() * 2.0) / 1000);
+          }
+          if (stepInBar === 4) {
+            audioEngine.playSnare(true);
+          }
+          audioEngine.playHiHat(0.85, false);
+          if (stepInBar === 5 || stepInBar === 7) {
+            setTimeout(() => {
+              if (state.isPlaying && state.phase === 'playing') {
+                audioEngine.playHiHat(0.45, false);
+              }
+            }, halfEighthMs);
+          }
+        } else {
+          if (stepInBar === 0 || stepInBar === 4) {
+            audioEngine.playKick(0.95);
+            triggerKickPulse();
+          }
+          if (stepInBar === 2 || stepInBar === 6) {
+            audioEngine.playSnare(false);
+          }
+          audioEngine.playHiHat(stepInBar % 2 === 0 ? 0.7 : 0.38, false);
+        }
+
+        if (stepInBar % 2 === 0) {
+          updateBeatDots(stepInBar / 2);
+        }
+      }
+
+      function showCountdownNumber(text, isStart, stepVal) {
+        els.countdownSub.textContent = ROUND_LABELS[state.round];
+        els.countdownNum.textContent = text;
+        els.countdownNum.classList.remove('pop');
+        void els.countdownNum.offsetWidth;
+        els.countdownNum.classList.add('pop');
+        els.countdownOverlay.classList.add('visible');
+        if (isStart) {
+          audioEngine.playImpact();
+        } else {
+          audioEngine.playCountdownBeep(stepVal);
+        }
+      }
+
+      function startCountdownPhase() {
+        clearLoopTimer();
+        state.phase = 'countdown';
+        state.lineIndex = 0;
+        state.charIndex = -1;
+        state.countdownVal = 3;
+        updateHighlightUI();
+        els.statusLabel.textContent = `倒计时准备 · ${ROUND_LABELS[state.round]}`;
+
+        const tickCountdown = () => {
+          if (!state.isPlaying) return;
+          const beatMs = (60 / state.bpm) * 1000;
+
+          if (state.countdownVal > 0) {
+            showCountdownNumber(String(state.countdownVal), false, state.countdownVal);
+            audioEngine.playKick(0.75);
+            triggerKickPulse();
+            updateBeatDots((3 - state.countdownVal) % 4);
+            if (state.countdownVal === 1) {
+              audioEngine.playRiser(Math.min(beatMs / 1000, 0.52));
+            }
+            state.countdownVal--;
+            state.timerId = setTimeout(tickCountdown, beatMs);
+          } else {
+            showCountdownNumber('开始!', true, 0);
+            triggerKickPulse();
+            state.phase = 'playing';
+            state.beatStep = 0;
+            state.lineIndex = 0;
+            state.charIndex = -1;
+            state.timerId = setTimeout(() => {
+              if (!state.isPlaying) return;
+              els.countdownOverlay.classList.remove('visible');
+              els.statusLabel.textContent = `喊麦进行中 · ${state.bpm} BPM`;
+              tickPlaying();
+            }, Math.min(beatMs * 0.85, 520));
+          }
+        };
+
+        tickCountdown();
+      }
+
+      function stepPoemRelative(delta, autoStart) {
+        const list = getFilteredPoems();
+        const pool = list.length > 0 ? list : POEMS;
+        const idx = pool.findIndex(p => p.id === state.poemId);
+        const nextIdx = idx >= 0 ? (idx + delta + pool.length) % pool.length : 0;
+        selectPoemById(pool[nextIdx].id, autoStart);
+      }
+
+      function tickPlaying() {
+        if (!state.isPlaying || state.phase !== 'playing') return;
+
+        const poem = getCurrentPoem();
+        const currentLine = poem.lines[state.lineIndex];
+        playDrumStep(state.beatStep % 8);
+
+        state.charIndex++;
+        if (state.charIndex >= currentLine.length) {
+          state.lineIndex++;
+          state.charIndex = 0;
+
+          if (state.lineIndex >= poem.lines.length) {
+            state.lineIndex = 0;
+            state.charIndex = -1;
+            if (state.round < 5) {
+              state.round++;
+              renderStage();
+              startCountdownPhase();
+              return;
+            }
+            stepPoemRelative(1, true);
+            showToast(`切换下一首：《${getCurrentPoem().title}》`);
+            return;
+          }
+        }
+
+        updateHighlightUI();
+        state.beatStep++;
+        state.timerId = setTimeout(tickPlaying, getEighthMs());
+      }
+
+      function startPlayback() {
+        audioEngine.ensureContext();
+        state.isPlaying = true;
+        els.playPauseIcon.innerHTML = PAUSE_SVG;
+        if (state.phase === 'playing') {
+          els.statusLabel.textContent = `喊麦进行中 · ${state.bpm} BPM`;
+          tickPlaying();
+        } else {
+          startCountdownPhase();
+        }
+      }
+
+      function pausePlayback() {
+        state.isPlaying = false;
+        clearLoopTimer();
+        els.playPauseIcon.innerHTML = PLAY_SVG;
+        els.countdownOverlay.classList.remove('visible');
+        els.statusLabel.textContent = '已暂停 · 按 Space 继续';
+      }
+
+      function togglePlay() {
+        if (state.isPlaying) {
+          pausePlayback();
+        } else {
+          startPlayback();
+        }
+      }
+
+      function selectPoemById(id, autoStart = false) {
+        const exists = POEMS.some(p => p.id === id);
+        if (!exists) return;
+        state.poemId = id;
+        state.round = 1;
+        state.lineIndex = 0;
+        state.charIndex = -1;
+        renderPlaylist();
+        renderStage();
+
+        if (autoStart || state.isPlaying) {
+          state.isPlaying = true;
+          els.playPauseIcon.innerHTML = PAUSE_SVG;
+          startCountdownPhase();
+        } else {
+          state.phase = 'idle';
+          els.statusLabel.textContent = `已切换《${getCurrentPoem().title}》`;
+        }
+      }
+
+      function selectRound(roundNum) {
+        state.round = roundNum;
+        state.lineIndex = 0;
+        state.charIndex = -1;
+        renderStage();
+        if (state.isPlaying) {
+          startCountdownPhase();
+        } else {
+          state.phase = 'idle';
+          showToast(`已切到 ${ROUND_LABELS[roundNum]}`);
+        }
+      }
+
+      function setBpm(val) {
+        const clamped = Math.max(60, Math.min(180, Number(val) || 108));
+        state.bpm = clamped;
+        els.bpmSlider.value = String(clamped);
+        const pct = ((clamped - 60) / (180 - 60)) * 100;
+        els.bpmSlider.style.setProperty('--bpm-pct', `${pct}%`);
+        els.bpmValue.textContent = `${clamped} BPM`;
+        if (state.isPlaying && state.phase === 'playing') {
+          els.statusLabel.textContent = `喊麦进行中 · ${clamped} BPM`;
+        }
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      function closeAllPopovers() {
+        els.stylePopoverAnchor.classList.remove('open');
+        els.volPopoverAnchor.classList.remove('open');
+      }
+
+      function openModal() {
+        els.modalError.textContent = '';
+        els.customModal.classList.add('open');
+        els.inputTitle.focus();
+      }
+
+      function closeModal() {
+        els.customModal.classList.remove('open');
+      }
+
+      // 7. JSON 导入与导出
+      function exportCurrentJson() {
+        const dataStr = JSON.stringify(POEMS, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'poetry_rap_library.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('已导出 poetry_rap_library.json');
+      }
+
+      function normalizeImportedPoem(raw, idx) {
+        if (!raw || typeof raw !== 'object') return null;
+        const title = String(raw.title || '').trim();
+        if (!title) return null;
+        const dynasty = String(raw.dynasty || '佚名').trim();
+        const author = String(raw.author || '佚名').trim();
+        const allowedCats = ['小学', '初中', '高中', '课外诗单'];
+        const category = allowedCats.includes(raw.category) ? raw.category : '课外诗单';
+        let lines = [];
+        if (Array.isArray(raw.lines)) {
+          lines = raw.lines.map(s => String(s).trim()).filter(Boolean);
+        } else if (Array.isArray(raw.paragraphs)) {
+          lines = raw.paragraphs.map(s => String(s).trim()).filter(Boolean);
+        } else if (typeof raw.content === 'string') {
+          lines = raw.content.split(/\n+/).map(s => s.trim()).filter(Boolean);
+        }
+        if (lines.length === 0) return null;
+        return {
+          id: raw.id ? String(raw.id) : `imp_${Date.now()}_${idx}`,
+          title,
+          dynasty,
+          author,
+          category,
+          lines
+        };
+      }
+
+      // 8. 事件绑定与快捷键
+      els.toggleSidebarBtn.addEventListener('click', () => els.sidebar.classList.toggle('collapsed'));
+      els.closeSidebarBtn.addEventListener('click', () => els.sidebar.classList.add('collapsed'));
+
+      els.categoryTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.category = tab.dataset.cat;
+          renderPlaylist();
+        });
+      });
+
+      els.importJsonBtn.addEventListener('click', () => els.jsonFileInput.click());
+      els.exportJsonBtn.addEventListener('click', exportCurrentJson);
+      els.addPoemSidebarBtn.addEventListener('click', openModal);
+
+      els.jsonFileInput.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.poems) ? parsed.poems : [parsed]);
+            let added = 0;
+            arr.forEach((raw, i) => {
+              const item = normalizeImportedPoem(raw, i);
+              if (item) {
+                POEMS.push(item);
+                added++;
+              }
+            });
+            if (added > 0) {
+              renderPlaylist();
+              showToast(`成功导入 ${added} 首诗词`);
+            } else {
+              showToast('未识别到有效诗词条目');
+            }
+          } catch {
+            showToast('JSON 解析失败，请检查文件格式');
+          } finally {
+            els.jsonFileInput.value = '';
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      els.playPauseBtn.addEventListener('click', togglePlay);
+      els.prevBtn.addEventListener('click', () => stepPoemRelative(-1, state.isPlaying));
+      els.nextBtn.addEventListener('click', () => stepPoemRelative(1, state.isPlaying));
+      els.resetRoundBtn.addEventListener('click', () => {
+        state.lineIndex = 0;
+        state.charIndex = -1;
+        renderStage();
+        if (state.isPlaying) {
+          startCountdownPhase();
+        } else {
+          state.phase = 'idle';
+          showToast(`已重置 ${ROUND_LABELS[state.round]}`);
+        }
+      });
+
+      els.roundBtns.forEach(btn => {
+        btn.addEventListener('click', () => selectRound(Number(btn.dataset.round)));
+      });
+
+      els.bpmSlider.addEventListener('input', e => setBpm(e.target.value));
+
+      els.stylePopoverBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const willOpen = !els.stylePopoverAnchor.classList.contains('open');
+        closeAllPopovers();
+        if (willOpen) els.stylePopoverAnchor.classList.add('open');
+      });
+
+      els.volPopoverBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        const willOpen = !els.volPopoverAnchor.classList.contains('open');
+        closeAllPopovers();
+        if (willOpen) els.volPopoverAnchor.classList.add('open');
+      });
+
+      document.addEventListener('click', e => {
+        if (!e.target.closest('.popover-anchor')) {
+          closeAllPopovers();
+        }
+      });
+
+      els.styleOptions.forEach(opt => {
+        opt.addEventListener('click', () => {
+          const styleName = opt.dataset.style;
+          audioEngine.setStyle(styleName);
+          els.styleOptions.forEach(b => {
+            const active = b.dataset.style === styleName;
+            b.classList.toggle('bg-cyan-500/20', active);
+            b.classList.toggle('text-cyan-300', active);
+            b.classList.toggle('text-slate-300', !active);
+            const dot = b.querySelector('.dot');
+            if (dot) dot.textContent = active ? '●' : '';
+          });
+          showToast(`鼓点风格：${opt.querySelector('span')?.textContent || styleName}`);
+          closeAllPopovers();
+        });
+      });
+
+      els.volumeSlider.addEventListener('input', e => {
+        const vol = Number(e.target.value) / 100;
+        audioEngine.setVolume(vol);
+        if (vol === 0 && audioEngine.enabled) {
+          audioEngine.setEnabled(false);
+          els.soundToggleBtn.textContent = '🔇';
+        } else if (vol > 0 && !audioEngine.enabled) {
+          audioEngine.setEnabled(true);
+          els.soundToggleBtn.textContent = '🔊';
+        }
+      });
+
+      els.soundToggleBtn.addEventListener('click', () => {
+        const next = !audioEngine.enabled;
+        audioEngine.setEnabled(next);
+        els.soundToggleBtn.textContent = next ? '🔊' : '🔇';
+      });
+
+      els.fullscreenBtn.addEventListener('click', toggleFullscreen);
+      els.closeModalBtn.addEventListener('click', closeModal);
+      els.cancelModalBtn.addEventListener('click', closeModal);
+      els.customModal.addEventListener('click', e => {
+        if (e.target === els.customModal) closeModal();
+      });
+
+      els.savePoemBtn.addEventListener('click', () => {
+        const title = els.inputTitle.value.trim();
+        const category = els.inputCategory.value;
+        const dynasty = els.inputDynasty.value.trim() || '佚名';
+        const author = els.inputAuthor.value.trim() || '佚名';
+        const lines = els.inputBody.value
+          .split(/\n+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        if (!title) {
+          els.modalError.textContent = '请输入诗词标题。';
+          return;
+        }
+        if (lines.length === 0) {
+          els.modalError.textContent = '请至少输入一句正文。';
+          return;
+        }
+
+        const newPoem = {
+          id: `custom_${Date.now()}`,
+          title,
+          dynasty,
+          author,
+          category,
+          lines
+        };
+        POEMS.push(newPoem);
+        state.category = '全部';
+        els.inputTitle.value = '';
+        els.inputAuthor.value = '';
+        els.inputBody.value = '';
+        closeModal();
+        selectPoemById(newPoem.id, true);
+        showToast(`已加入《${title}》并开始喊麦`);
+      });
+
+      window.addEventListener('keydown', e => {
+        if (els.customModal.classList.contains('open')) {
+          if (e.key === 'Escape') closeModal();
+          return;
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlay();
+        } else if (e.key === 'ArrowLeft') {
+          stepPoemRelative(-1, state.isPlaying);
+        } else if (e.key === 'ArrowRight') {
+          stepPoemRelative(1, state.isPlaying);
+        } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
+          selectRound(Number(e.key));
+        }
+      });
+
+      // 初始化
+      els.styleOptions.forEach(b => {
+        const active = b.dataset.style === audioEngine.style;
+        b.classList.toggle('bg-cyan-500/20', active);
+        b.classList.toggle('text-cyan-300', active);
+        b.classList.toggle('text-slate-300', !active);
+      });
+      setBpm(state.bpm);
+      renderPlaylist();
+      renderStage();
+    })();
+  </script>
+</body>
+</html>
