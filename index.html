@@ -419,6 +419,9 @@
           <span id="playlistCount">共 9 首诗词</span>
           <span class="text-cyan-400/90">自动连播已开启</span>
         </div>
+        <div class="text-[10px] text-slate-500 px-1 tracking-wide">
+          音色：<span id="soundEngineStatus">内置合成引擎 · 加载中</span>
+        </div>
       </div>
     </aside>
 
@@ -832,6 +835,9 @@
           this.enabled = true;
           this.volume = 0.85;
           this.style = 'poem'; // 'poem' | 'trap' | 'minimal'
+          this.buffers = {};        // 真实鼓组采样缓存（AudioBuffer）
+          this.samplesReady = false;
+          this.sampleBase = './data/samples/';
         }
 
         ensureContext() {
@@ -870,6 +876,42 @@
           this.noiseBuffer = buffer;
         }
 
+        // 加载 TR-505 真实鼓组采样（公有领域）；file:// 或离线时自动回退合成引擎
+        async loadSamples() {
+          const names = ['kick', 'snare', 'clap', 'hihat-closed', 'hihat-open', 'crash'];
+          try {
+            if (!this.ensureContext()) throw new Error('no audio context');
+            const pairs = await Promise.all(names.map(async name => {
+              const res = await fetch(this.sampleBase + name + '.wav');
+              if (!res.ok) throw new Error(`fetch ${name}: ${res.status}`);
+              const arr = await res.arrayBuffer();
+              const buf = await this.ctx.decodeAudioData(arr);
+              return [name, buf];
+            }));
+            pairs.forEach(([name, buf]) => { this.buffers[name] = buf; });
+            this.samplesReady = names.every(n => this.buffers[n]);
+          } catch (e) {
+            this.samplesReady = false;
+          }
+          return this.samplesReady;
+        }
+
+        // 播放真实采样；缓冲缺失或引擎禁用时返回 false（由调用方回退合成音色）
+        playSample(name, gainScale = 1, rate = 1) {
+          const buf = this.buffers[name];
+          if (!buf || !this.enabled || !this.ensureContext()) return false;
+          const t = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = rate;
+          const gain = this.ctx.createGain();
+          gain.gain.value = Math.max(0.001, Math.min(1.4, gainScale));
+          src.connect(gain);
+          gain.connect(this.compressor);
+          src.start(t);
+          return true;
+        }
+
         setEnabled(flag) {
           this.enabled = Boolean(flag);
           if (this.masterGain && this.ctx) {
@@ -889,6 +931,7 @@
         }
 
         playKick(gainScale = 1) {
+          if (this.samplesReady && this.playSample('kick', 0.95 * gainScale, gainScale < 0.7 ? 1.0 : 0.9)) return;
           if (!this.enabled || !this.ensureContext()) return;
           const t = this.ctx.currentTime;
 
@@ -919,6 +962,10 @@
         }
 
         playSnare(withClap = true, gainScale = 1) {
+          if (this.samplesReady && this.playSample('snare', 0.72 * gainScale)) {
+            if (withClap) this.playSample('clap', 0.55 * gainScale);
+            return;
+          }
           if (!this.enabled || !this.ensureContext()) return;
           const t = this.ctx.currentTime;
 
@@ -972,6 +1019,7 @@
         }
 
         playHiHat(velocity = 0.7, isOpen = false) {
+          if (this.samplesReady && this.playSample(isOpen ? 'hihat-open' : 'hihat-closed', 0.85 * velocity)) return;
           if (!this.enabled || !this.ensureContext() || !this.noiseBuffer) return;
           const t = this.ctx.currentTime;
           const noise = this.ctx.createBufferSource();
@@ -1063,6 +1111,7 @@
         playImpact() {
           if (!this.enabled || !this.ensureContext()) return;
           const t = this.ctx.currentTime;
+          if (this.samplesReady) this.playSample('crash', 0.45);
 
           const osc = this.ctx.createOscillator();
           const oGain = this.ctx.createGain();
@@ -1166,6 +1215,7 @@
         inputAuthor: document.getElementById('inputAuthor'),
         inputBody: document.getElementById('inputBody'),
         modalError: document.getElementById('modalError'),
+        soundEngineStatus: document.getElementById('soundEngineStatus'),
         toast: document.getElementById('toast')
       };
 
@@ -2137,6 +2187,13 @@
       setBpm(state.bpm);
       renderPlaylist();
       renderStage();
+
+      // 加载真实鼓组采样；成功则更新音色状态，失败自动回退内置合成引擎
+      audioEngine.loadSamples().then(ok => {
+        if (els.soundEngineStatus) {
+          els.soundEngineStatus.textContent = ok ? 'TR-505 真实鼓组采样' : '内置合成引擎（离线模式）';
+        }
+      });
     })();
   </script>
 </body>

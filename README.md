@@ -31,10 +31,11 @@
 
 完整演完 5 轮后，播放器将自动连播当前筛选歌单中的下一首诗词（例如仅筛选「三年级」时，自动连播三年级课内诗词）。
 
-### 3. Web Audio API 实时合成鼓点引擎
-内置纯代码合成的音频引擎（含动态压缩器），无需加载外部音频文件即可实时演奏：
-- **合成音色**：Kick（底鼓）、Snare + Clap（军鼓/拍手）、Hi-Hat（闭合/开放踩镲）、Sub Bass（A1 / G1 / E1 / D1 四小节循环低音）。
-- **3 种鼓点风格**：`Boom Bap 经典`、`Trap 动感`、`纯鼓点`。
+### 3. 真实鼓组采样 + Web Audio 合成双引擎
+音频引擎**优先加载公有领域的 Roland TR-505 真实鼓机采样**（底鼓/军鼓/拍手/踩镲/碎镲，位于 `data/samples/`），音色饱满真实；采样加载失败时（`file://` 直接打开或网络受限）自动回退为纯代码合成的音色，功能不受影响：
+- **合成音色兜底**：Kick（底鼓）、Snare + Clap（军鼓/拍手）、Hi-Hat（闭合/开放踩镲）、Sub Bass（A1 / G1 / E1 / D1 四小节循环低音，支持句尾 808 下滑收拍）。
+- **3 种鼓点风格**：`诗词喊麦`（默认，四拍跺步律动）、`Trap 动感`、`纯鼓点`。
+- **诗词顿挫对位**：句首强起、齐言句按「二二」字步轻顿（如七言 2+2+3）、句尾 808 滑音收拍，鼓点跟随诗的呼吸走。
 - **节奏控制**：支持 `60 - 180 BPM` 实时无级调速（默认 `108 BPM`），逐字按八分音符推进；支持音量调节与一键静音。
 - **开场倒计时**：每轮开始前触发 `3 - 2 - 1 - 开始!` 全屏倒计时与提示音、Riser 上升音效和 Impact 落地重音。
 
@@ -115,7 +116,8 @@ python3 scripts/extract_k12.py --source /path/to/gushi_k12-main --out ./data
 ├── index.html             # 主应用页面（HTML + CSS + Tailwind CDN + 播放器与 Web Audio 引擎）
 ├── data/
 │   ├── k12_poems.js       # 234 首 K12 课内诗词数据脚本（供浏览器直接加载，兼容 file://）
-│   └── k12_poems.json     # 234 首 K12 课内诗词标准 JSON 数据集
+│   ├── k12_poems.json     # 234 首 K12 课内诗词标准 JSON 数据集
+│   └── samples/           # TR-505 真实鼓组采样（公有领域，详见 samples/LICENSE.md）
 ├── scripts/
 │   └── extract_k12.py     # 从 xuegushi/gushi_k12 提取、清洗并规范断行的 Python 脚本
 └── README.md              # 项目说明文档
@@ -143,3 +145,4 @@ python3 scripts/extract_k12.py --source /path/to/gushi_k12-main --out ./data
 - **网络依赖**：界面样式通过 `https://cdn.tailwindcss.com` 加载，首次打开需保持联网；如需完全离线运行，可将样式构建为本地 CSS 文件引入。
 - **数据备份**：新增或导入的自定义诗词保存在当前浏览器 `localStorage` 中；如需跨设备迁移，点击侧边栏 **「导出当前 JSON」** 即可下载完整词库。
 - **词库致谢**：K12 同步古诗词内容整理自开源项目 [xuegushi/gushi_k12](https://github.com/xuegushi/gushi_k12)。
+- **采样致谢**：鼓组采样来自公有领域的 [Roland TR-505 采样包](https://oramics.github.io/sampled/DM/TR-505/)（progsounds 制作，经 [oramics/sampled](https://github.com/oramics/sampled) 分发）。
