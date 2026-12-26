@@ -535,8 +535,8 @@
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
               </button>
               <div class="bar-popover bg-slate-900/95 backdrop-blur-xl border border-cyan-400/30 rounded-2xl p-2 shadow-2xl min-w-[152px]">
-                <button class="style-option w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition" data-style="boombap">
-                  <span>Boom Bap 经典</span><span class="dot">●</span>
+                <button class="style-option w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition" data-style="poem">
+                  <span>诗词喊麦</span><span class="dot">●</span>
                 </button>
                 <button class="style-option w-full px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition" data-style="trap">
                   <span>Trap 动感</span><span class="dot"></span>
@@ -831,7 +831,7 @@
           this.noiseBuffer = null;
           this.enabled = true;
           this.volume = 0.85;
-          this.style = 'boombap'; // 'boombap' | 'trap' | 'minimal'
+          this.style = 'poem'; // 'poem' | 'trap' | 'minimal'
         }
 
         ensureContext() {
@@ -918,7 +918,7 @@
           clickOsc.stop(t + 0.03);
         }
 
-        playSnare(withClap = true) {
+        playSnare(withClap = true, gainScale = 1) {
           if (!this.enabled || !this.ensureContext()) return;
           const t = this.ctx.currentTime;
 
@@ -930,7 +930,7 @@
             filter.frequency.setValueAtTime(1900, t);
             filter.Q.setValueAtTime(0.9, t);
             const nGain = this.ctx.createGain();
-            nGain.gain.setValueAtTime(0.45, t);
+            nGain.gain.setValueAtTime(0.45 * gainScale, t);
             nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
             noise.connect(filter);
             filter.connect(nGain);
@@ -947,7 +947,7 @@
                 cFilter.frequency.setValueAtTime(1350 + idx * 350, t + offset);
                 cFilter.Q.setValueAtTime(1.5, t + offset);
                 const cGain = this.ctx.createGain();
-                cGain.gain.setValueAtTime(0.24, t + offset);
+                cGain.gain.setValueAtTime(0.24 * gainScale, t + offset);
                 cGain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.085);
                 clap.connect(cFilter);
                 cFilter.connect(cGain);
@@ -963,7 +963,7 @@
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(185, t);
           osc.frequency.exponentialRampToValueAtTime(98, t + 0.09);
-          oGain.gain.setValueAtTime(0.36, t);
+          oGain.gain.setValueAtTime(0.36 * gainScale, t);
           oGain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
           osc.connect(oGain);
           oGain.connect(this.compressor);
@@ -989,23 +989,24 @@
           noise.stop(t + (isOpen ? 0.18 : 0.06));
         }
 
-        playSubBass(freq, duration = 0.24) {
+        playSubBass(freq, duration = 0.24, glideTo = null) {
           if (!this.enabled || !this.ensureContext()) return;
           const t = this.ctx.currentTime;
           const osc = this.ctx.createOscillator();
           const filter = this.ctx.createBiquadFilter();
           const gain = this.ctx.createGain();
 
-          osc.type = this.style === 'trap' ? 'sine' : 'triangle';
+          osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, t);
-          if (this.style === 'trap') {
-            osc.frequency.exponentialRampToValueAtTime(freq * 0.94, t + duration);
+          const endFreq = glideTo !== null ? Math.max(20, glideTo) : (this.style === 'trap' ? freq * 0.94 : freq);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
           }
           filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(220, t);
+          filter.frequency.setValueAtTime(260, t);
 
           gain.gain.setValueAtTime(0.001, t);
-          gain.gain.linearRampToValueAtTime(0.32, t + 0.015);
+          gain.gain.linearRampToValueAtTime(0.34, t + 0.012);
           gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
 
           osc.connect(filter);
@@ -1216,6 +1217,45 @@
         if (round === 3) return Math.min(2, hanziLen);
         if (round === 4) return Math.min(1, hanziLen);
         return 0;
+      }
+
+      // 诗词顿挫 accent 预计算：句首强起、齐言句「二二」字步顿点、句尾 808 收拍
+      // 每句返回 { first: 首字下标, last: 末字下标, mids: 顿点字下标集合 }
+      const lineAccentCache = new Map();
+
+      function getLineAccentInfo(poem) {
+        if (lineAccentCache.has(poem.id)) return lineAccentCache.get(poem.id);
+        const infos = poem.lines.map(line => {
+          let first = -1;
+          let last = -1;
+          let hanziCount = 0;
+          let hasInnerPunct = false;
+          const hanziIdxByOrd = [];
+
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (!PUNCT_REGEX.test(ch) && ch.trim() !== '') {
+              if (first < 0) first = i;
+              last = i;
+              hanziIdxByOrd[++hanziCount] = i;
+            } else if (i > 0 && i < line.length - 1) {
+              hasInnerPunct = true;
+            }
+          }
+
+          // 无内部标点的齐言句按吟诵「二二」顿挫加轻顿点（如七言 2+2+3 → 第2、4字后顿）
+          // 顿点避开句尾倒数第二字，防止和收拍重音挤在一起
+          const mids = new Set();
+          if (!hasInnerPunct && hanziCount >= 3) {
+            for (let ord = 2; ord <= hanziCount; ord += 2) {
+              if (ord >= hanziCount - 1) break;
+              mids.add(hanziIdxByOrd[ord]);
+            }
+          }
+          return { first, last, mids };
+        });
+        lineAccentCache.set(poem.id, infos);
+        return infos;
       }
 
       let toastTimer = null;
@@ -1535,27 +1575,37 @@
         const rootFreq = BASS_BAR_ROOTS[barIndex];
         const halfEighthMs = getEighthMs() / 2;
 
-        if (style === 'boombap') {
-          if (stepInBar === 0 || stepInBar === 3 || stepInBar === 5) {
-            audioEngine.playKick(stepInBar === 0 ? 1.0 : 0.82);
+        if (style === 'poem') {
+          // 诗词喊麦：四拍全踩跺步律动 + 十六分碎镲推进，字字砸在拍点上
+          if (stepInBar % 2 === 0) {
+            audioEngine.playKick(stepInBar === 0 ? 1.0 : 0.88);
             triggerKickPulse();
-            audioEngine.playSubBass(rootFreq, (getEighthMs() * 1.4) / 1000);
+            audioEngine.playSubBass(rootFreq * (stepInBar === 4 ? 1.19 : 1), (getEighthMs() * 0.92) / 1000);
+          } else if (stepInBar === 7) {
+            audioEngine.playKick(0.6); // 小节尾抢拍，推向下一句
           }
           if (stepInBar === 2 || stepInBar === 6) {
             audioEngine.playSnare(true);
           }
-          audioEngine.playHiHat(stepInBar % 2 === 0 ? 0.9 : 0.55, stepInBar === 7);
+          audioEngine.playHiHat(stepInBar % 2 === 0 ? 0.9 : 0.6, stepInBar === 7);
+          if (stepInBar === 3 || stepInBar === 5) {
+            setTimeout(() => {
+              if (state.isPlaying && state.phase === 'playing') {
+                audioEngine.playHiHat(0.42, false); // 十六分碎镲
+              }
+            }, halfEighthMs);
+          }
         } else if (style === 'trap') {
           if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
             audioEngine.playKick(1.0);
             triggerKickPulse();
-            audioEngine.playSubBass(rootFreq * (stepInBar === 6 ? 1.19 : 1), (getEighthMs() * 2.0) / 1000);
+            audioEngine.playSubBass(rootFreq * (stepInBar === 6 ? 1.19 : 1), (getEighthMs() * 2.0) / 1000, rootFreq * (stepInBar === 6 ? 0.72 : 0.94));
           }
           if (stepInBar === 4) {
             audioEngine.playSnare(true);
           }
           audioEngine.playHiHat(0.85, false);
-          if (stepInBar === 5 || stepInBar === 7) {
+          if (stepInBar === 1 || stepInBar === 5 || stepInBar === 7) {
             setTimeout(() => {
               if (state.isPlaying && state.phase === 'playing') {
                 audioEngine.playHiHat(0.45, false);
@@ -1684,6 +1734,21 @@
           state.beatStep++;
           state.timerId = setTimeout(tickPlaying, getEighthMs());
           return;
+        }
+
+        // 诗词顿挫 accent：句首强起 / 二二字步轻顿 / 句尾 808 下滑收拍
+        const accents = getLineAccentInfo(poem)[state.lineIndex];
+        if (accents) {
+          if (state.charIndex === accents.first) {
+            audioEngine.playKick(1.0);
+            audioEngine.playSnare(true);
+          } else if (accents.mids.has(state.charIndex)) {
+            audioEngine.playSnare(false, 0.5);
+          } else if (state.charIndex === accents.last) {
+            const cadenceBar = Math.floor(state.beatStep / 8) % BASS_BAR_ROOTS.length;
+            audioEngine.playSubBass(BASS_BAR_ROOTS[cadenceBar], (getEighthMs() * 1.6) / 1000, BASS_BAR_ROOTS[cadenceBar] * 0.72);
+            audioEngine.playHiHat(0.7, true);
+          }
         }
 
         updateHighlightUI();
