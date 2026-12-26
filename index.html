@@ -60,6 +60,39 @@
     }
 
     /* 教室大屏超大字号歌词行 */
+    .lyrics-viewport {
+      position: relative;
+      width: 100%;
+      max-width: 96vw;
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .lyrics-viewport.windowed {
+      height: clamp(320px, 60vh, 720px);
+      overflow: hidden;
+      justify-content: flex-start;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    }
+    .lines-track {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    @media (min-width: 640px) {
+      .lines-track {
+        gap: 0.85rem;
+      }
+    }
+
     .poem-line {
       position: relative;
       display: inline-flex;
@@ -67,44 +100,66 @@
       align-items: center;
       justify-content: center;
       white-space: nowrap;
-      font-size: clamp(1.9rem, 3.8vw, 3.6rem);
+      font-size: clamp(2.15rem, min(6.2cqi, 6.8vh), 5.6rem);
       font-weight: 800;
-      letter-spacing: 0.04em;
-      color: rgba(226, 232, 240, 0.28);
-      opacity: 0.42;
-      transform: scale(0.84);
-      padding: 6px 18px 14px;
+      letter-spacing: 0.03em;
+      color: rgba(226, 232, 240, 0.38);
+      opacity: 0.52;
+      transform: scale(0.9);
+      padding: 4px 18px 12px;
       border-radius: 20px;
+      cursor: pointer;
       transition:
         transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
         opacity 0.26s ease,
-        font-size 0.26s ease,
         background 0.26s ease;
     }
+    .lyrics-viewport.stage-idle .poem-line {
+      color: #f1f5f9;
+      opacity: 0.92;
+      transform: scale(0.98);
+      text-shadow: 0 0 20px rgba(34, 211, 238, 0.16);
+    }
+    .poem-line:hover {
+      opacity: 0.88;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .poem-line.long-line {
+      font-size: clamp(1.7rem, min(4.8cqi, 5.6vh), 4.4rem);
+    }
+    .poem-line.xlong-line {
+      font-size: clamp(1.45rem, min(4.1cqi, 4.9vh), 3.7rem);
+    }
     .poem-line.active {
-      font-size: clamp(2.8rem, 5.5vw, 5.2rem);
+      font-size: clamp(2.9rem, min(8.6cqi, 10.5vh), 8.2rem);
       opacity: 1;
       transform: scale(1.04);
       color: #ffffff;
-      background: rgba(255, 255, 255, 0.04);
-      text-shadow: 0 0 28px rgba(34, 211, 238, 0.32);
+      background: rgba(255, 255, 255, 0.05);
+      text-shadow: 0 0 32px rgba(34, 211, 238, 0.36);
+    }
+    .poem-line.long-line.active {
+      font-size: clamp(2.2rem, min(6.4cqi, 8.2vh), 6.2rem);
+    }
+    .poem-line.xlong-line.active {
+      font-size: clamp(1.85rem, min(5.4cqi, 7.0vh), 5.1rem);
     }
     .poem-line.passed {
-      opacity: 0.26;
-      transform: scale(0.78);
+      opacity: 0.3;
+      transform: scale(0.84);
     }
 
     .char-slot {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 1.12em;
-      height: 1.22em;
+      width: 1.06em;
+      height: 1.16em;
       transition: transform 0.1s ease, color 0.1s ease, filter 0.1s ease;
     }
     .char-slot.punct {
-      width: 0.6em;
-      color: rgba(226, 232, 240, 0.60);
+      width: 0.56em;
+      color: rgba(226, 232, 240, 0.65);
     }
     .char-slot.blank {
       color: rgba(148, 163, 184, 0.50);
@@ -327,8 +382,12 @@
         </button>
       </div>
 
-      <!-- 学段 / 诗单筛选标签 -->
-      <div class="px-3 pt-3 pb-2 border-b border-white/10">
+      <!-- 搜索与学段 / 年级筛选 -->
+      <div class="px-3 pt-3 pb-2.5 border-b border-white/10 space-y-2.5">
+        <div class="relative">
+          <input id="searchInput" type="text" placeholder="搜索诗名 / 作者 / 诗句 / 年级..." class="w-full rounded-xl bg-white/5 border border-white/10 focus:border-cyan-400/60 px-3 py-1.5 pr-8 text-xs text-white placeholder-slate-400 outline-none transition" />
+          <button id="clearSearchBtn" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full hover:bg-white/15 text-slate-400 hover:text-white text-xs items-center justify-center" title="清空搜索">✕</button>
+        </div>
         <div id="categoryTabs" class="flex flex-wrap gap-1.5">
           <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="全部">全部</button>
           <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="小学">小学</button>
@@ -336,6 +395,7 @@
           <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="高中">高中</button>
           <button class="cat-tab px-2.5 py-1 rounded-full text-xs font-semibold transition" data-cat="课外诗单">课外诗单</button>
         </div>
+        <div id="subFilterRow" class="hidden flex-wrap gap-1 pt-0.5"></div>
       </div>
 
       <!-- 诗词清单 -->
@@ -365,7 +425,7 @@
     <!-- 右侧主舞台 -->
     <main class="flex-1 h-full flex flex-col min-w-0 relative">
       <!-- 顶部标题栏 -->
-      <header class="px-4 sm:px-8 pt-5 pb-2 flex items-center justify-between gap-3 z-10">
+      <header class="px-4 sm:px-8 pt-3.5 pb-1 flex items-center justify-between gap-3 z-10">
         <div class="flex items-center gap-2 shrink-0">
           <button id="toggleSidebarBtn" class="w-10 h-10 rounded-xl border border-white/15 bg-white/5 hover:bg-cyan-500/20 flex items-center justify-center text-lg transition" title="展开/收起歌单">
             ☰
@@ -390,10 +450,12 @@
       <section class="flex-1 flex flex-col items-center justify-center px-4 sm:px-8 relative overflow-hidden">
         <div id="pulseRing" class="pulse-ring"></div>
 
-        <div id="linesContainer" class="w-full max-w-6xl flex flex-col items-center justify-center gap-2 sm:gap-5 z-10"></div>
+        <div id="lyricsViewport" class="lyrics-viewport">
+          <div id="linesContainer" class="lines-track"></div>
+        </div>
 
         <!-- 4拍节拍灯与频谱律动条 -->
-        <div class="mt-6 flex flex-col items-center gap-3 z-10">
+        <div class="mt-3 flex flex-col items-center gap-2 z-10">
           <div class="flex items-center gap-4">
             <span id="beatDot0" class="beat-dot w-3.5 h-3.5 rounded-full bg-white/20 border border-white/25"></span>
             <span id="beatDot1" class="beat-dot w-3.5 h-3.5 rounded-full bg-white/20 border border-white/25"></span>
@@ -558,12 +620,15 @@
   <!-- 轻提示 Toast -->
   <div id="toast" class="toast fixed top-5 left-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 border border-cyan-400/45 text-cyan-100 text-xs sm:text-sm font-semibold shadow-xl"></div>
 
+  <!-- K12 完整同步诗词数据（提取自 xuegushi/gushi_k12） -->
+  <script src="./data/k12_poems.js"></script>
   <script>
     (() => {
       'use strict';
 
-      // 1. 内置精选 K12 同步诗词（对齐 xuegushi/gushi_k12 分类结构）
-      const POEMS = [
+      // 1. 词库加载：优先使用提取自 xuegushi/gushi_k12 的 234 首 K12 课内诗词 + localStorage 自定义词库
+      const STORAGE_KEY = 'poetry_rap_custom_poems_v1';
+      const FALLBACK_POEMS = [
         {
           id: 'emei',
           title: '峨眉山月歌',
@@ -692,6 +757,57 @@
         }
       ];
 
+      function loadCustomPoems() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const arr = JSON.parse(raw);
+          return Array.isArray(arr) ? arr.filter(p => p && p.title && Array.isArray(p.lines) && p.lines.length > 0) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveCustomPoems() {
+        try {
+          const customs = POEMS.filter(p => p.isCustom);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(customs));
+        } catch {
+          // ignore quota errors
+        }
+      }
+
+      const BASE_POEMS = Array.isArray(window.K12_POEMS) && window.K12_POEMS.length > 0
+        ? window.K12_POEMS.map(p => ({ ...p, lines: [...p.lines] }))
+        : FALLBACK_POEMS;
+      const POEMS = [...BASE_POEMS, ...loadCustomPoems().map(p => ({ ...p, isCustom: true }))];
+
+      const SUB_FILTERS = {
+        小学: [
+          { label: '全部', value: '' },
+          { label: '一年级', value: 'grade:1' },
+          { label: '二年级', value: 'grade:2' },
+          { label: '三年级', value: 'grade:3' },
+          { label: '四年级', value: 'grade:4' },
+          { label: '五年级', value: 'grade:5' },
+          { label: '六年级', value: 'grade:6' }
+        ],
+        初中: [
+          { label: '全部', value: '' },
+          { label: '七年级', value: 'grade:7' },
+          { label: '八年级', value: 'grade:8' },
+          { label: '九年级', value: 'grade:9' }
+        ],
+        高中: [
+          { label: '全部', value: '' },
+          { label: '必修上', value: 'tag:高中必修（上册）' },
+          { label: '必修下', value: 'tag:高中必修（下册）' },
+          { label: '选修上', value: 'tag:高中选修（上册）' },
+          { label: '选修中', value: 'tag:高中选修（中册）' },
+          { label: '选修下', value: 'tag:高中选修（下册）' }
+        ]
+      };
+
       const ROUND_LABELS = {
         1: '第 1 轮 · 全文显示',
         2: '第 2 轮 · 保留前 4 字',
@@ -700,7 +816,8 @@
         5: '第 5 轮 · 全空盲背'
       };
 
-      const PUNCT_REGEX = /[，。？！；：、,.?!;:]/;
+      const PUNCT_REGEX = /[，。？！；：、,.?!;:“”‘’《》—…·\-「」『』（）()]/;
+      const LINE_BREAK_STEPS = 2; // 句间留白步数（每步 1 个八分音符，2 步 = 1 拍换气时间，鼓点不停）
       const BASS_BAR_ROOTS = [55.0, 49.0, 41.2, 36.71]; // A1 / G1 / E1 / D1
       const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
       const PAUSE_SVG = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
@@ -981,6 +1098,8 @@
       // 3. 状态与 DOM 引用
       const state = {
         category: '全部',
+        subFilter: '',
+        searchQuery: '',
         poemId: POEMS[0].id,
         round: 1,
         bpm: 108,
@@ -988,6 +1107,7 @@
         phase: 'idle', // 'idle' | 'countdown' | 'playing'
         lineIndex: 0,
         charIndex: -1,
+        linePauseSteps: 0,
         beatStep: 0,
         countdownVal: 3,
         timerId: null
@@ -995,7 +1115,10 @@
 
       const els = {
         sidebar: document.getElementById('sidebar'),
+        searchInput: document.getElementById('searchInput'),
+        clearSearchBtn: document.getElementById('clearSearchBtn'),
         categoryTabs: Array.from(document.querySelectorAll('.cat-tab')),
+        subFilterRow: document.getElementById('subFilterRow'),
         playlist: document.getElementById('playlist'),
         playlistCount: document.getElementById('playlistCount'),
         importJsonBtn: document.getElementById('importJsonBtn'),
@@ -1007,6 +1130,7 @@
         poemTitle: document.getElementById('poemTitle'),
         poemMeta: document.getElementById('poemMeta'),
         roundBadge: document.getElementById('roundBadge'),
+        lyricsViewport: document.getElementById('lyricsViewport'),
         linesContainer: document.getElementById('linesContainer'),
         pulseRing: document.getElementById('pulseRing'),
         statusLabel: document.getElementById('statusLabel'),
@@ -1045,9 +1169,32 @@
       };
 
       // 4. 辅助函数与挖空规则
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, ch => (
+          { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+        ));
+      }
+
       function getFilteredPoems() {
-        if (state.category === '全部') return POEMS;
-        return POEMS.filter(p => (p.category || '课外诗单') === state.category);
+        const q = state.searchQuery.trim().toLowerCase();
+        return POEMS.filter(p => {
+          const cat = p.category || '课外诗单';
+          if (state.category !== '全部' && cat !== state.category) return false;
+          if (state.subFilter) {
+            if (state.subFilter.startsWith('grade:')) {
+              const targetGrade = Number(state.subFilter.slice(6));
+              if (Number(p.grade) !== targetGrade) return false;
+            } else if (state.subFilter.startsWith('tag:')) {
+              const targetTag = state.subFilter.slice(4);
+              if (p.tag !== targetTag) return false;
+            }
+          }
+          if (q) {
+            const hay = `${p.title} ${p.author} ${p.dynasty} ${p.tag || ''} ${p.lines.join('')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
       }
 
       function getCurrentPoem() {
@@ -1079,10 +1226,23 @@
         toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
       }
 
+      function updatePlayingStatus() {
+        const poem = getCurrentPoem();
+        const curLine = Math.min(poem.lines.length, state.lineIndex + 1);
+        els.statusLabel.textContent = `喊麦进行中 · 第 ${curLine} / ${poem.lines.length} 句 · ${state.bpm} BPM`;
+      }
+
       // 5. 渲染函数
       function renderCategoryTabs() {
+        const counts = { 全部: POEMS.length, 小学: 0, 初中: 0, 高中: 0, 课外诗单: 0 };
+        POEMS.forEach(p => {
+          const cat = p.category || '课外诗单';
+          if (counts[cat] !== undefined) counts[cat]++;
+        });
         els.categoryTabs.forEach(tab => {
-          const active = tab.dataset.cat === state.category;
+          const cat = tab.dataset.cat;
+          const active = cat === state.category;
+          tab.textContent = counts[cat] > 0 ? `${cat} ${counts[cat]}` : cat;
           tab.classList.toggle('bg-cyan-400', active);
           tab.classList.toggle('text-slate-950', active);
           tab.classList.toggle('shadow-[0_0_12px_rgba(34,211,238,0.45)]', active);
@@ -1090,37 +1250,104 @@
           tab.classList.toggle('text-slate-300', !active);
           tab.classList.toggle('hover:bg-white/20', !active);
         });
+
+        const subList = SUB_FILTERS[state.category];
+        if (!subList) {
+          els.subFilterRow.classList.add('hidden');
+          els.subFilterRow.classList.remove('flex');
+          els.subFilterRow.innerHTML = '';
+          return;
+        }
+        els.subFilterRow.classList.remove('hidden');
+        els.subFilterRow.classList.add('flex');
+        els.subFilterRow.innerHTML = '';
+        subList.forEach(sf => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const active = state.subFilter === sf.value;
+          btn.className = 'px-2 py-0.5 rounded-lg text-[11px] font-medium transition ' + (
+            active
+              ? 'bg-violet-400/90 text-slate-950 font-bold'
+              : 'bg-white/5 text-slate-300 hover:bg-white/15'
+          );
+          btn.textContent = sf.label;
+          btn.addEventListener('click', () => {
+            state.subFilter = sf.value;
+            renderPlaylist();
+          });
+          els.subFilterRow.appendChild(btn);
+        });
       }
 
-      function renderPlaylist() {
+      function deleteCustomPoem(id) {
+        const idx = POEMS.findIndex(p => p.id === id && p.isCustom);
+        if (idx < 0) return;
+        const removed = POEMS.splice(idx, 1)[0];
+        saveCustomPoems();
+        if (state.poemId === id) {
+          pausePlayback();
+          state.poemId = POEMS[0].id;
+          state.round = 1;
+          state.lineIndex = 0;
+          state.charIndex = -1;
+          state.phase = 'idle';
+          renderStage();
+        }
+        renderPlaylist();
+        showToast(`已移除自定义诗词《${removed.title}》`);
+      }
+
+      function renderPlaylist(scrollToActive = false) {
         renderCategoryTabs();
         const list = getFilteredPoems();
         els.playlist.innerHTML = '';
 
         if (list.length === 0) {
-          els.playlist.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">该分类下暂无诗词</div>';
+          els.playlist.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">未找到匹配的诗词</div>';
         } else {
+          const frag = document.createDocumentFragment();
+          let activeEl = null;
           list.forEach(poem => {
             const isActive = poem.id === state.poemId;
-            const item = document.createElement('button');
-            item.type = 'button';
+            const item = document.createElement('div');
+            item.role = 'button';
+            item.tabIndex = 0;
             item.className =
-              'w-full text-left px-3.5 py-3 rounded-xl border transition flex items-center justify-between gap-2 ' +
+              'w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 cursor-pointer ' +
               (isActive
                 ? 'bg-gradient-to-r from-cyan-500/20 to-violet-500/25 border-cyan-400/55 text-white shadow-lg shadow-cyan-500/10'
                 : 'bg-white/[0.03] border-white/5 hover:bg-violet-500/15 hover:border-violet-400/30 text-slate-200');
+            const badgeText = poem.tag || poem.category || '课外诗单';
             item.innerHTML = `
-              <div class="min-w-0">
-                <div class="text-sm font-bold truncate">《${poem.title}》</div>
-                <div class="text-[11px] text-slate-400 mt-0.5 truncate">〔${poem.dynasty}〕${poem.author} · ${poem.category || '课外诗单'}</div>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-bold truncate">《${escapeHtml(poem.title)}》</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 truncate">〔${escapeHtml(poem.dynasty)}〕${escapeHtml(poem.author)} · ${escapeHtml(badgeText)}</div>
               </div>
-              <span class="text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
-                isActive ? 'bg-cyan-400/25 text-cyan-100' : 'bg-white/10 text-slate-300'
-              }">${poem.lines.length} 句</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[11px] px-2 py-0.5 rounded-full ${
+                  isActive ? 'bg-cyan-400/25 text-cyan-100' : 'bg-white/10 text-slate-300'
+                }">${poem.lines.length} 句</span>
+                ${poem.isCustom ? '<button type="button" class="del-custom-btn w-5 h-5 rounded-full hover:bg-rose-500/30 text-slate-400 hover:text-rose-300 flex items-center justify-center text-xs" title="删除自定义诗词">✕</button>' : ''}
+              </div>
             `;
-            item.addEventListener('click', () => selectPoemById(poem.id, true));
-            els.playlist.appendChild(item);
+            item.addEventListener('click', e => {
+              if (e.target.closest('.del-custom-btn')) {
+                e.stopPropagation();
+                deleteCustomPoem(poem.id);
+                return;
+              }
+              selectPoemById(poem.id, true);
+            });
+            item.addEventListener('keydown', e => {
+              if (e.key === 'Enter') selectPoemById(poem.id, true);
+            });
+            if (isActive) activeEl = item;
+            frag.appendChild(item);
           });
+          els.playlist.appendChild(frag);
+          if (scrollToActive && activeEl) {
+            activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
         }
         els.playlistCount.textContent = `当前 ${list.length} / 总 ${POEMS.length} 首`;
       }
@@ -1138,18 +1365,64 @@
         });
       }
 
+      function centerActiveLine() {
+        const poem = getCurrentPoem();
+        const isWindowed = poem.lines.length > 4;
+        els.lyricsViewport.classList.toggle('windowed', isWindowed);
+        if (!isWindowed) {
+          els.linesContainer.style.transform = 'translateY(0px)';
+          return;
+        }
+        const lineEls = els.linesContainer.querySelectorAll('.poem-line');
+        const targetIdx = Math.max(0, Math.min(lineEls.length - 1, state.lineIndex));
+        const targetEl = lineEls[targetIdx];
+        if (!targetEl) return;
+        const viewportH = els.lyricsViewport.clientHeight;
+        const targetCenter = targetEl.offsetTop + targetEl.offsetHeight / 2;
+        const offsetY = viewportH / 2 - targetCenter;
+        els.linesContainer.style.transform = `translateY(${Math.round(offsetY)}px)`;
+      }
+
+      function jumpToLine(lIdx) {
+        const poem = getCurrentPoem();
+        if (lIdx < 0 || lIdx >= poem.lines.length) return;
+        state.lineIndex = lIdx;
+        state.charIndex = -1;
+        state.linePauseSteps = 0;
+        if (state.isPlaying) {
+          clearLoopTimer();
+          els.countdownOverlay.classList.remove('visible');
+          state.phase = 'playing';
+          updateHighlightUI();
+          updatePlayingStatus();
+          tickPlaying();
+        } else {
+          state.phase = 'playing';
+          updateHighlightUI();
+          els.statusLabel.textContent = `已定位至第 ${lIdx + 1} / ${poem.lines.length} 句 · 按 Space 开始`;
+        }
+      }
+
       function renderStage() {
         const poem = getCurrentPoem();
         els.poemTitle.textContent = `《${poem.title}》`;
-        els.poemMeta.textContent = `〔${poem.dynasty}〕${poem.author}`;
+        const tagPart = poem.tag ? ` · ${poem.tag}` : '';
+        els.poemMeta.textContent = `〔${poem.dynasty}〕${poem.author}${tagPart}`;
         els.roundBadge.textContent = ROUND_LABELS[state.round];
         renderRoundButtons();
 
         els.linesContainer.innerHTML = '';
+        const frag = document.createDocumentFragment();
         poem.lines.forEach((line, lIdx) => {
           const lineEl = document.createElement('div');
           lineEl.className = 'poem-line';
+          if (line.length >= 13) {
+            lineEl.classList.add('xlong-line');
+          } else if (line.length >= 10) {
+            lineEl.classList.add('long-line');
+          }
           lineEl.dataset.line = String(lIdx);
+          lineEl.title = `点击从第 ${lIdx + 1} 句开始跟读`;
 
           const keepCount = getKeepCount(countHanzi(line), state.round);
           let seen = 0;
@@ -1182,13 +1455,16 @@
           track.appendChild(fill);
           lineEl.appendChild(track);
 
-          els.linesContainer.appendChild(lineEl);
+          lineEl.addEventListener('click', () => jumpToLine(lIdx));
+          frag.appendChild(lineEl);
         });
+        els.linesContainer.appendChild(frag);
 
         updateHighlightUI();
       }
 
       function updateHighlightUI() {
+        els.lyricsViewport.classList.toggle('stage-idle', state.phase !== 'playing');
         const lineEls = els.linesContainer.querySelectorAll('.poem-line');
         lineEls.forEach((lineEl, lIdx) => {
           const isPassed = state.phase === 'playing' && lIdx < state.lineIndex;
@@ -1213,6 +1489,7 @@
             if (fill) fill.style.width = isPassed ? '100%' : '0%';
           }
         });
+        requestAnimationFrame(centerActiveLine);
       }
 
       function updateBeatDots(quarterBeat) {
@@ -1320,6 +1597,7 @@
         state.phase = 'countdown';
         state.lineIndex = 0;
         state.charIndex = -1;
+        state.linePauseSteps = 0;
         state.countdownVal = 3;
         updateHighlightUI();
         els.statusLabel.textContent = `倒计时准备 · ${ROUND_LABELS[state.round]}`;
@@ -1345,10 +1623,11 @@
             state.beatStep = 0;
             state.lineIndex = 0;
             state.charIndex = -1;
+            state.linePauseSteps = 0;
             state.timerId = setTimeout(() => {
               if (!state.isPlaying) return;
               els.countdownOverlay.classList.remove('visible');
-              els.statusLabel.textContent = `喊麦进行中 · ${state.bpm} BPM`;
+              updatePlayingStatus();
               tickPlaying();
             }, Math.min(beatMs * 0.85, 520));
           }
@@ -1372,14 +1651,20 @@
         const currentLine = poem.lines[state.lineIndex];
         playDrumStep(state.beatStep % 8);
 
+        // 句间换气留白：保持鼓点连续律动，同时让下一句提前居中高亮等待起拍
+        if (state.linePauseSteps > 0) {
+          state.linePauseSteps--;
+          state.beatStep++;
+          state.timerId = setTimeout(tickPlaying, getEighthMs());
+          return;
+        }
+
         state.charIndex++;
         if (state.charIndex >= currentLine.length) {
-          state.lineIndex++;
-          state.charIndex = 0;
-
-          if (state.lineIndex >= poem.lines.length) {
+          if (state.lineIndex + 1 >= poem.lines.length) {
             state.lineIndex = 0;
             state.charIndex = -1;
+            state.linePauseSteps = 0;
             if (state.round < 5) {
               state.round++;
               renderStage();
@@ -1390,9 +1675,19 @@
             showToast(`切换下一首：《${getCurrentPoem().title}》`);
             return;
           }
+
+          state.lineIndex++;
+          state.charIndex = -1;
+          state.linePauseSteps = Math.max(0, LINE_BREAK_STEPS - 1);
+          updateHighlightUI();
+          updatePlayingStatus();
+          state.beatStep++;
+          state.timerId = setTimeout(tickPlaying, getEighthMs());
+          return;
         }
 
         updateHighlightUI();
+        updatePlayingStatus();
         state.beatStep++;
         state.timerId = setTimeout(tickPlaying, getEighthMs());
       }
@@ -1402,7 +1697,7 @@
         state.isPlaying = true;
         els.playPauseIcon.innerHTML = PAUSE_SVG;
         if (state.phase === 'playing') {
-          els.statusLabel.textContent = `喊麦进行中 · ${state.bpm} BPM`;
+          updatePlayingStatus();
           tickPlaying();
         } else {
           startCountdownPhase();
@@ -1432,7 +1727,8 @@
         state.round = 1;
         state.lineIndex = 0;
         state.charIndex = -1;
-        renderPlaylist();
+        state.linePauseSteps = 0;
+        renderPlaylist(true);
         renderStage();
 
         if (autoStart || state.isPlaying) {
@@ -1449,6 +1745,7 @@
         state.round = roundNum;
         state.lineIndex = 0;
         state.charIndex = -1;
+        state.linePauseSteps = 0;
         renderStage();
         if (state.isPlaying) {
           startCountdownPhase();
@@ -1466,7 +1763,7 @@
         els.bpmSlider.style.setProperty('--bpm-pct', `${pct}%`);
         els.bpmValue.textContent = `${clamped} BPM`;
         if (state.isPlaying && state.phase === 'playing') {
-          els.statusLabel.textContent = `喊麦进行中 · ${clamped} BPM`;
+          updatePlayingStatus();
         }
       }
 
@@ -1531,7 +1828,11 @@
           dynasty,
           author,
           category,
-          lines
+          grade: Number.isInteger(raw.grade) ? raw.grade : undefined,
+          tag: raw.tag ? String(raw.tag).trim() : undefined,
+          type: raw.type ? String(raw.type).trim() : undefined,
+          lines,
+          isCustom: true
         };
       }
 
@@ -1539,9 +1840,27 @@
       els.toggleSidebarBtn.addEventListener('click', () => els.sidebar.classList.toggle('collapsed'));
       els.closeSidebarBtn.addEventListener('click', () => els.sidebar.classList.add('collapsed'));
 
+      els.searchInput.addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        const hasVal = state.searchQuery.length > 0;
+        els.clearSearchBtn.classList.toggle('hidden', !hasVal);
+        els.clearSearchBtn.classList.toggle('flex', hasVal);
+        renderPlaylist();
+      });
+
+      els.clearSearchBtn.addEventListener('click', () => {
+        state.searchQuery = '';
+        els.searchInput.value = '';
+        els.clearSearchBtn.classList.add('hidden');
+        els.clearSearchBtn.classList.remove('flex');
+        renderPlaylist();
+        els.searchInput.focus();
+      });
+
       els.categoryTabs.forEach(tab => {
         tab.addEventListener('click', () => {
           state.category = tab.dataset.cat;
+          state.subFilter = '';
           renderPlaylist();
         });
       });
@@ -1558,19 +1877,22 @@
           try {
             const parsed = JSON.parse(String(reader.result));
             const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.poems) ? parsed.poems : [parsed]);
+            const existingKeys = new Set(POEMS.map(p => `${p.title}@@${p.author}`));
             let added = 0;
             arr.forEach((raw, i) => {
               const item = normalizeImportedPoem(raw, i);
-              if (item) {
+              if (item && !existingKeys.has(`${item.title}@@${item.author}`)) {
                 POEMS.push(item);
+                existingKeys.add(`${item.title}@@${item.author}`);
                 added++;
               }
             });
             if (added > 0) {
+              saveCustomPoems();
               renderPlaylist();
               showToast(`成功导入 ${added} 首诗词`);
             } else {
-              showToast('未识别到有效诗词条目');
+              showToast('未识别到新诗词条目（可能已存在）');
             }
           } catch {
             showToast('JSON 解析失败，请检查文件格式');
@@ -1587,6 +1909,7 @@
       els.resetRoundBtn.addEventListener('click', () => {
         state.lineIndex = 0;
         state.charIndex = -1;
+        state.linePauseSteps = 0;
         renderStage();
         if (state.isPlaying) {
           startCountdownPhase();
@@ -1689,10 +2012,18 @@
           dynasty,
           author,
           category,
-          lines
+          tag: '自定义',
+          lines,
+          isCustom: true
         };
         POEMS.push(newPoem);
+        saveCustomPoems();
         state.category = '全部';
+        state.subFilter = '';
+        state.searchQuery = '';
+        els.searchInput.value = '';
+        els.clearSearchBtn.classList.add('hidden');
+        els.clearSearchBtn.classList.remove('flex');
         els.inputTitle.value = '';
         els.inputAuthor.value = '';
         els.inputBody.value = '';
@@ -1701,9 +2032,22 @@
         showToast(`已加入《${title}》并开始喊麦`);
       });
 
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => requestAnimationFrame(centerActiveLine)).observe(els.lyricsViewport);
+      }
+      window.addEventListener('resize', () => requestAnimationFrame(centerActiveLine));
+      document.addEventListener('fullscreenchange', () => setTimeout(centerActiveLine, 120));
+
       window.addEventListener('keydown', e => {
         if (els.customModal.classList.contains('open')) {
           if (e.key === 'Escape') closeModal();
+          return;
+        }
+        const tagName = e.target?.tagName;
+        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
+          if (e.key === 'Escape' && e.target === els.searchInput) {
+            els.searchInput.blur();
+          }
           return;
         }
         if (e.code === 'Space') {

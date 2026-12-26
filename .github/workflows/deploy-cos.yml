@@ -1,0 +1,68 @@
+name: Deploy to Tencent Cloud COS
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'index.html'
+      - 'data/**'
+      - '.github/workflows/deploy-cos.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate COS secrets
+        env:
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+          COS_BUCKET: ${{ secrets.COS_BUCKET }}
+          COS_REGION: ${{ secrets.COS_REGION }}
+        run: |
+          missing=""
+          for key in COS_SECRET_ID COS_SECRET_KEY COS_BUCKET COS_REGION; do
+            if [ -z "${!key}" ]; then
+              missing="${missing} ${key}"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub Secrets:${missing}"
+            echo "Please configure COS_SECRET_ID, COS_SECRET_KEY, COS_BUCKET, COS_REGION in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Prepare static site artifacts
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp index.html _site/index.html
+          cp -r data _site/data
+          ls -la _site _site/data
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install coscmd
+        run: pip install --upgrade coscmd
+
+      - name: Configure and sync to Tencent Cloud COS
+        env:
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+          COS_BUCKET: ${{ secrets.COS_BUCKET }}
+          COS_REGION: ${{ secrets.COS_REGION }}
+        run: |
+          coscmd config -a "$COS_SECRET_ID" -s "$COS_SECRET_KEY" -b "$COS_BUCKET" -r "$COS_REGION"
+          coscmd upload -rs --delete -f _site/ /
